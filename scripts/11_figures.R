@@ -84,8 +84,9 @@ p2 <- ggplot(r, aes(rsd, colour = lowess)) + stat_ecdf() + geom_vline(xintercept
     facet_wrap(~ mode) + coord_cartesian(xlim = c(0, 100)) +
     scale_colour_manual(values = c(`LOWESS on` = "#009E73", `LOWESS off` = "#000000")) +
     labs(x = "QC relative standard deviation (%)", y = "cumulative fraction of features", colour = NULL,
-         caption = paste(cap, collapse = "\n"))
-save_fig(p2, "fig2_qc_rsd", 8, 3.6)
+         caption = paste(c(cap, "LOWESS on is measured on the same QCs the drift fit passes through, so it is not an independent measure of precision"),
+                         collapse = "\n"))
+save_fig(p2, "fig2_qc_rsd", 8, 3.8)
 
 ## ---- Figure 3: volcano plots --------------------------------------------------------
 
