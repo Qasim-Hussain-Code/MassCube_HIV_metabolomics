@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pilot m/z rule and projection for one mode (prereg sections 7 and 16).
+# Pilot m/z rule and projection for one mode (prereg sections 7 and 15).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -36,4 +36,5 @@ elif [[ $rc -ne 0 ]]; then
     exit "$rc"
 fi
 
-stage_finish "$STAGE" "$MEASURED_RSS" "$(awk -F'\t' 'NR == 2 {print $NF}' "$ROOT/results/${MODE}_mz_rule.tsv")"
+# every decision row, by column name: a widened mode has two, and the last column is now the time
+stage_finish "$STAGE" "$MEASURED_RSS" "$(awk -F'\t' 'NR == 1 {for (i = 1; i <= NF; i++) if ($i == "decision") c = i; next} {d = d (d == "" ? "" : "; ") $c} END {print d}' "$ROOT/results/${MODE}_mz_rule.tsv")"

@@ -37,6 +37,9 @@ def main() -> None:
     text = open(os.path.join(a.root, "README.md"), encoding="utf-8").read()
     # README writes them as "DOI 10.xxxx/..."
     dois = sorted(set(d.rstrip(".,;)") for d in re.findall(r"\b[Dd][Oo][Ii] (10\.\d{4,9}/\S+)", text)))
+    if not dois:
+        # the table is opened for writing below, so stop before that empties it
+        raise SystemExit("README.md cites no DOI; results/doi_check.tsv left as it was")
     today = datetime.date.today().isoformat()
     rows = []
     for d in dois:

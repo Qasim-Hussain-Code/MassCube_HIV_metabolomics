@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Prereg sections 7 and 16: m/z rule on the pilot (widen to 0.015 Da if the p99 m/z range > 0.01, never narrow)
+# Prereg sections 7 and 15: m/z rule on the pilot (widen to 0.015 Da if the p99 m/z range > 0.01, never narrow)
 # and a projection for the whole mode, written before it runs. Exit 10 = widened, 05_pilot_rules.sh redoes the pilot.
 
 from __future__ import annotations

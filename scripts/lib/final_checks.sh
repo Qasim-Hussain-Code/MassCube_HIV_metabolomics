@@ -35,9 +35,10 @@ if bash scripts/lib/check_prose.sh > "$ROOT/logs/prose_check.log" 2>&1; then ech
 echo "== 4. no tracked file over 50 MB, repository under 200 MB =="
 big=$(git ls-files -z | xargs -0 stat -c '%s %n' 2>/dev/null | awk '$1 > 52428800')
 if [[ -n "$big" ]]; then echo "$big"; status=1; else echo "largest tracked file: $(git ls-files -z | xargs -0 stat -c '%s %n' | sort -n | tail -1)"; fi
-pack=$(git count-objects -v | awk '/size-pack/ {print $2}')
-echo "pack size ${pack} KiB"
-(( pack < 200 * 1024 )) || status=1
+# size-pack reads 0 while every object is still loose (it did here), so pack what a clone receives instead
+pack=$(git rev-list --objects --branches --tags | git pack-objects --stdout -q | wc -c)
+echo "branches and tags packed: $(( pack / 1024 / 1024 )) MiB"
+(( pack < 200 * 1024 * 1024 )) || status=1
 
 echo "== 5. every stage has its stamp and resource row =="
 for st in 01_install 02_download_metadata 03_sample_table 04_pilot_pos 05_rules_pos 04_process_pos 06_align_pos \

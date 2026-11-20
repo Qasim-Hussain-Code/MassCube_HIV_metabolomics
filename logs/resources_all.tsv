@@ -17,4 +17,4 @@ stage	elapsed_s	peak_rss_mb	disk_before_gb	disk_after_gb	note
 10_classifier	42988	2318	7.12	7.12	scripts/lib/classifier.py
 10_pathways	786	139	7.12	7.12	scripts/lib/pathways.py
 10_permanova	13	280	7.12	7.12	scripts/10_permanova.R
-11_figures	78	385	7.32	7.32	scripts/11_figures.R
+11_figures	75	417	7.32	7.32	scripts/11_figures.R

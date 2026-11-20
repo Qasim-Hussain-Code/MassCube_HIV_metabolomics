@@ -121,7 +121,8 @@ def main() -> None:
     root = a.root
     res = os.path.join(root, "results")
     drugs = pd.read_csv(os.path.join(root, "config", "antiretrovirals.tsv"), sep="\t")
-    drug_first = {str(k).split("-")[0]: d for k, d in zip(drugs["inchikey"], drugs["drug"])}
+    # build_drug_list.py writes NA when PubChem fails; read as "nan" it would match every feature with no InChIKey
+    drug_first = {k.split("-")[0]: d for k, d in zip(drugs["inchikey"], drugs["drug"]) if isinstance(k, str) and k != "NA"}
 
     inj = pd.concat([injection_verdicts(res, t) for t in MODES])
     inj.to_csv(os.path.join(res, "injection_qc.tsv"), sep="\t", index=False)
@@ -226,11 +227,8 @@ def main() -> None:
 
     pd.DataFrame(order_tests).to_csv(os.path.join(res, "run_order_test.tsv"), sep="\t", index=False)
     c = pd.DataFrame(control)
-    if len(c):
-        best = c.groupby("drug").apply(lambda g: g.loc[g["plwh_detected"].idxmax()], include_groups=False).reset_index()
-        passes = bool(((best["best_level"] == 2) & (best["plwh_detected"] >= 0.5 * best["plwh_n"]) & (best["hc_detected"] <= 1)).any())
-    else:
-        passes = False
+    # every drug in every mode: keeping only each drug's mode with the most PLWH could miss a pass in the other one
+    passes = bool(len(c) and ((c["best_level"] == 2) & (c["plwh_detected"] >= 0.5 * c["plwh_n"]) & (c["hc_detected"] <= 1)).any())
     c.to_csv(os.path.join(res, "antiretroviral_control.tsv"), sep="\t", index=False)
     pd.DataFrame([{"control_passes": passes, "rule": "a level 2 antiretroviral detected in at least 50% of PLWH and at most one HC"}]).to_csv(
         os.path.join(res, "antiretroviral_control_verdict.tsv"), sep="\t", index=False)

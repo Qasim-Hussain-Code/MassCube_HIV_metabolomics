@@ -8,6 +8,7 @@ import datetime
 import json
 import platform
 import sys
+import time
 import urllib.request
 from importlib.metadata import distributions, version
 from pathlib import Path
@@ -23,6 +24,7 @@ def fetch_json(url: str, tries: int = 4) -> dict:
                 return json.load(r)
         except OSError as e:  # slow links here drop connections now and then
             last = e
+            time.sleep(3 * (i + 1))  # an immediate retry meets the same dropped link
     raise RuntimeError(f"could not fetch {url}: {last}")
 
 

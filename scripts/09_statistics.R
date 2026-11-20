@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-## limma PLWH vs HC, the sensitivity analyses, INR vs IR and power (prereg sections 10, 11, 13)
+## limma PLWH vs HC, the sensitivity analyses, INR vs IR and power (prereg sections 10, 11, 12)
 
 suppressPackageStartupMessages({
     library("data.table")
