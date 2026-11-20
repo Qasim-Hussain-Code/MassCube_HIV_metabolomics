@@ -59,8 +59,9 @@ stage 11 "figures" bash "$ROOT/scripts/lib/r_stage.sh" 11_figures scripts/11_fig
 
 {
     printf "stage\telapsed_s\tpeak_rss_mb\tdisk_before_gb\tdisk_after_gb\tnote\n"
+    # rows named by their file: the first install's row, kept as 01_install_first_build, also says 01_install inside
     for f in "$ROOT"/logs/*.resources.tsv; do
-        [[ -f "$f" ]] && tail -n +2 "$f" | cut -f1-6
+        [[ -f "$f" ]] && tail -n +2 "$f" | cut -f1-6 | awk -F'\t' -v OFS='\t' -v s="$(basename "$f" .resources.tsv)" '{$1 = s; print}'
     done
 } > "$ROOT/logs/resources_all.tsv"
 echo "==> finished in $(( $(date +%s) - T_ALL )) s; per-stage cost in logs/resources_all.tsv"

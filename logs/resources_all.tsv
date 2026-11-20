@@ -1,6 +1,6 @@
 stage	elapsed_s	peak_rss_mb	disk_before_gb	disk_after_gb	note
 01_install	98	NA	3.25	3.25	masscube 1.2.22, R version 4.6.2 (2026-10-29 ucrt), ThermoRawFileParser 1.4.5
-01_install	2007	NA	0.00	2.43	masscube 1.2.22, R version 4.6.2 (2026-10-29 ucrt), ThermoRawFileParser 1.4.5
+01_install_first_build	2007	NA	0.00	2.43	masscube 1.2.22, R version 4.6.2 (2026-10-29 ucrt), ThermoRawFileParser 1.4.5
 02_download_metadata	55	44	4.53	4.53	229 raw files, 72715682516 bytes
 03_sample_table	2	15	3.25	3.25	229 files across both modes
 04_pilot_neg	607	1033	7.57	7.78	6 files of this mode in the manifest
