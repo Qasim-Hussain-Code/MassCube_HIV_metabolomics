@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shared functions that every stage sources: settings, stamps, the disk budget and the resource rows
-# shellcheck only raises these two when it checks this file on its own
+# these two warnings only show up when this file is checked on its own
 # shellcheck disable=SC2218,SC2034
 
 ROOT="${ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
