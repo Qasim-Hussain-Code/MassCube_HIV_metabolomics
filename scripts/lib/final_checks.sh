@@ -43,7 +43,7 @@ echo "branches and tags packed: $(( pack / 1024 / 1024 )) MiB"
 echo "== 5. every stage has its stamp and resource row =="
 for st in 01_install 02_download_metadata 03_sample_table 04_pilot_pos 05_rules_pos 04_process_pos 06_align_pos \
           04_pilot_neg 05_rules_neg 04_process_neg 06_align_neg 07_annotate 08_qc_filters 09_statistics \
-          10_pathways 10_classifier 10_permanova 11_figures; do
+          10_pathways 10_classifier 10_permanova 11_figures 12_post_hoc; do
     if [[ -f "logs/$st.done" && -f "logs/$st.resources.tsv" ]]; then
         printf "%-22s %s\n" "$st" "$(tail -1 "logs/$st.resources.tsv" | cut -f2-5)"
     else

@@ -56,6 +56,8 @@ stage 10 "pathway over-representation" bash "$ROOT/scripts/lib/py_stage.sh" 10_p
 stage 10 "classifier" bash "$ROOT/scripts/lib/py_stage.sh" 10_classifier scripts/lib/classifier.py "${FORCE[@]+"${FORCE[@]}"}"
 stage 10 "PERMANOVA" bash "$ROOT/scripts/lib/r_stage.sh" 10_permanova scripts/10_permanova.R "${FORCE[@]+"${FORCE[@]}"}"
 stage 11 "figures" bash "$ROOT/scripts/lib/r_stage.sh" 11_figures scripts/11_figures.R "${FORCE[@]+"${FORCE[@]}"}"
+# not pre-registered; the README marks every number it takes from here as post hoc
+stage 12 "post hoc checks" bash "$ROOT/scripts/lib/py_stage.sh" 12_post_hoc scripts/lib/post_hoc.py "${FORCE[@]+"${FORCE[@]}"}"
 
 {
     printf "stage\telapsed_s\tpeak_rss_mb\tdisk_before_gb\tdisk_after_gb\tnote\n"

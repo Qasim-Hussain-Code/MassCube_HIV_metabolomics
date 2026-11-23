@@ -5,7 +5,7 @@ REPO="${1:-}"
 ARGS=()
 if [[ -n "$REPO" ]]; then ARGS=("$REPO"); fi
 DESCRIPTION="A pre-registered reanalysis of the MetaboLights MTBLS9264 stool metabolomics of people living with HIV and healthy controls, processed from the raw Orbitrap spectra with MassCube one file at a time within a 10 GB disk budget, with an antiretroviral positive control, QC-based filtering and limma tests."
-TOPICS=(metabolomics untargeted-metabolomics lc-ms masscube hiv gut-microbiome stool-metabolomics metabolights
+TOPICS=(metabolomics untargeted-metabolomics lc-ms masscube hiv stool-metabolomics metabolights
         reproducibility pre-registration limma kegg-pathways quality-control
         thermorawfileparser orbitrap bioinformatics r python)
 gh repo edit "${ARGS[@]+"${ARGS[@]}"}" --description "$DESCRIPTION"

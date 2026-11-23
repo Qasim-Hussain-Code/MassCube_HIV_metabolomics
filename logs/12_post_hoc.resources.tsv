@@ -1,0 +1,2 @@
+stage	elapsed_s	peak_rss_mb	disk_before_gb	disk_after_gb	note	finished
+12_post_hoc	59	1012	7.33	7.33	scripts/lib/post_hoc.py	2026-11-23T19:28:51+0800

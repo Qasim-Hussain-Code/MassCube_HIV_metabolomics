@@ -1,0 +1,41 @@
+mode	check	value	note
+positive	study injections in run order	HC 1-35; IR 36-81; INR 82-113	subgroup and first-last injection of each unbroken run; QCs in between are skipped
+positive	PLWH injected between the first and the last HC	0	0 means injection order alone separates the groups
+positive	INR against IR injection order, Mann-Whitney p	7.9e-13	study injections; the exploratory INR against IR test is read with this in mind
+positive	injections per MassCube batch	batch 0: 70 PLWH, 34 HC, 11 QC	MassCube's label_batch_id on the acquisition times
+positive	R2 of group on injection order and its square	0.796	included samples; the group coefficient's variance is inflated 4.9 times when order is in the model
+positive	internal standard mass error, median ppm	-7.41	115 of 115 injections
+positive	library identity matches, median precursor ppm	-7.37	2424 identity hits passing the similarity and peak rules, before the 10 ppm window
+positive	level 2 features, 10 ppm window centred on 0, as run	1910	
+positive	antiretrovirals passing the control rule, window centred on 0, as run	0	none
+positive	level 2 features, 10 ppm window centred on the internal standard offset	2024	not used anywhere
+positive	antiretrovirals passing the control rule, window centred on the internal standard offset	0	none
+positive	features whose LOWESS-corrected maximum exceeds 10 times their raw maximum	2011	1276 exceed 100 times; 91654 features compared
+positive	features passing the filters, QC RSD with as run	6640	
+positive	representatives, QC RSD with as run	3963	
+positive	features passing the filters, QC RSD with zeros read as missing	6834	
+positive	representatives, QC RSD with zeros read as missing	4084	
+positive	QCs inside the HC stretch	QC1	against 10 usable QCs outside it
+positive	QC drift against PLWH/HC log2 fold change, Spearman rho, all tested	0.116	3898 features; drift = mean log2 QC outside the HC stretch minus inside
+positive	same, features called at q < 0.05	0.144	1225 features
+positive	called features whose drift has the sign of their fold change, per cent	57.7	50 is what no relation gives
+negative	study injections in run order	IR 3-22; INR 23-55; HC 62-96; IR 97-114	subgroup and first-last injection of each unbroken run; QCs in between are skipped
+negative	PLWH injected between the first and the last HC	0	0 means injection order alone separates the groups
+negative	INR against IR injection order, Mann-Whitney p	0.71	study injections; the exploratory INR against IR test is read with this in mind
+negative	injections per MassCube batch	batch 0: 52 PLWH, 0 HC, 6 QC; batch 1: 18 PLWH, 34 HC, 4 QC	MassCube's label_batch_id on the acquisition times
+negative	R2 of group on injection order and its square	0.37	included samples; the group coefficient's variance is inflated 1.6 times when order is in the model
+negative	internal standard mass error, median ppm	-0.66	114 of 114 injections
+negative	library identity matches, median precursor ppm	2.84	757 identity hits passing the similarity and peak rules, before the 10 ppm window
+negative	level 2 features, 10 ppm window centred on 0, as run	652	
+negative	antiretrovirals passing the control rule, window centred on 0, as run	0	none
+negative	level 2 features, 10 ppm window centred on the internal standard offset	654	not used anywhere
+negative	antiretrovirals passing the control rule, window centred on the internal standard offset	0	none
+negative	features whose LOWESS-corrected maximum exceeds 10 times their raw maximum	1507	426 exceed 100 times; 67623 features compared
+negative	features passing the filters, QC RSD with as run	3509	
+negative	representatives, QC RSD with as run	2304	
+negative	features passing the filters, QC RSD with zeros read as missing	3721	
+negative	representatives, QC RSD with zeros read as missing	2465	
+negative	QCs inside the HC stretch	nQC4	against 8 usable QCs outside it
+negative	QC drift against PLWH/HC log2 fold change, Spearman rho, all tested	0.052	2190 features; drift = mean log2 QC outside the HC stretch minus inside
+negative	same, features called at q < 0.05	0.049	563 features
+negative	called features whose drift has the sign of their fold change, per cent	51.5	50 is what no relation gives

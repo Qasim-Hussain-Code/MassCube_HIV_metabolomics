@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # Both modes against the MassCube MS/MS database and the GNPS antiretroviral spectra, then
 # LOWESS (if 06 switched it on) and PQN. Prereg sections 8 and 9.
-# --test --library x.msp: work/pos/test/ against a local library, no downloads. --tables-only: LOWESS and PQN again.
 
 from __future__ import annotations
 
@@ -242,7 +241,7 @@ def write_normalised(tag: str, params, meta: pd.DataFrame, out: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
-    ap.add_argument("--test", action="store_true")
+    ap.add_argument("--test", action="store_true", help="positive mode into work/pos/test/ against --library, no downloads")
     ap.add_argument("--library", help="local MSP or pickle used instead of the downloads (--test)")
     ap.add_argument("--tables-only", action="store_true", help="redo LOWESS and PQN from the raw tables; no database")
     a = ap.parse_args()

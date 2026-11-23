@@ -30,6 +30,7 @@ show("test_counts.tsv"); show("sensitivity_summary.tsv"); show("power.tsv")
 for (f in c("pos_pca_order.tsv", "neg_pca_order.tsv")) show(f)
 show("permanova.tsv"); show("classifier.tsv")
 show("pathway_ora_hsa.tsv", c("pathway", "name", "background_members", "significant_members", "p", "q"))
+show("post_hoc_checks.tsv")
 
 cat("\n==== conversion_manifest.tsv ====\n")
 if (file.exists(res("conversion_manifest.tsv"))) {

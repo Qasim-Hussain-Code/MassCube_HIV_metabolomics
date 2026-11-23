@@ -32,3 +32,4 @@ label	started	elapsed_s	peak_rss_mb	exit_code
 11_figures	2026-11-19T11:30:55+0800	75.3	385	0
 11_figures	2026-11-20T09:12:46+0800	73.8	417	0
 11_figures	2026-11-20T09:29:53+0800	71.3	424	0
+12_post_hoc	2026-11-23T19:27:53+0800	56.2	1012	0

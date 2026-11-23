@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # One raw file at a time: download, verify, convert, check, MassCube, delete raw and mzML.
 # MassCube's workflow wants a whole mode's mzML on disk at once; 115 of them don't fit in 10 GB.
-# What stays per file: single_files/<name>.txt, tmp/<name>.mzpkl (gap filling reads it later) and a manifest row.
 
 from __future__ import annotations
 
@@ -279,7 +278,8 @@ def main() -> None:
             "peak_rss_so_far_mb": f"{getattr(me.memory_info(), 'peak_wset', me.memory_info().rss) / 1024**2:.0f}",
             "project_bytes_after": "", "processed": datetime.datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M:%S%z"),
         }
-        # pilot raw files wait for the m/z rule (prereg section 7) in case the pilot has to be redone
+        # what stays is the feature table, the .mzpkl that gap filling reads later, and the manifest row.
+        # Pilot raw files wait for the m/z rule (prereg section 7) in case the pilot has to be redone.
         if not a.pilot:
             os.remove(raw)
         os.remove(mzml)
