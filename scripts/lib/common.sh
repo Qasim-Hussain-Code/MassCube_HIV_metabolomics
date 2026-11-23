@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Sourced by every stage: project.conf, stamps, disk budget, resource rows.
-# SC2218/SC2034 only fire when this file is checked on its own; the stages that source it are clean.
+# shared functions that every stage sources: settings, stamps, the disk budget and the resource rows
+# shellcheck only raises these two when it checks this file on its own
 # shellcheck disable=SC2218,SC2034
 
 ROOT="${ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 CONF="$ROOT/project.conf"
 
+################## settings and stamps ##################
 load_conf() {
     if [[ ! -f "$CONF" ]]; then
         echo "project.conf not found; run scripts/00_configure.sh first" >&2
@@ -40,11 +41,10 @@ stage_mark_done() {
     date -u +%Y-%m-%dT%H:%M:%SZ > "$(stamp_file "$1")"
 }
 
-# ---- disk budget -----------------------------------------------------
-
+################## disk budget ##################
 any_python() {
-    # env/ once it exists. Before that, the first python that actually runs:
-    # on Windows "python3" can be the Store alias, which is on PATH and does nothing.
+    # use the python in env/ once it exists, and before that the first python that really runs
+    # on Windows, python3 can be the Microsoft Store shortcut, which is on the PATH but does nothing
     if [[ -x "$ROOT/env/python.exe" || -x "$ROOT/env/bin/python" ]]; then
         "$ROOT/scripts/lib/in_env.sh" python "$@"
         return
@@ -62,12 +62,13 @@ native_path() {
 }
 
 project_bytes() {
-    # not du: MSYS du over env/ took over half an hour here with the virus scanner on
+    # not du, which took more than half an hour over env/ on Windows with the virus scanner running
     any_python -I "$ROOT/scripts/lib/disk_usage.py" "$(native_path "$ROOT")"
 }
 
 project_bytes_du() {
-    # the literal du -sb, for final_checks; it exits 1 on locked files but the total is fine
+    # plain du -sb, only for final_checks.sh
+    # du exits with 1 on locked files, but the total it prints is still right
     { du -sb "$ROOT" 2>/dev/null || true; } | awk '{print $1 + 0}'
 }
 
@@ -78,8 +79,8 @@ free_bytes() {
 gb() { awk -v b="$1" 'BEGIN {printf "%.2f", b / 1024^3}'; }
 
 require_space() {   # <incoming_bytes> [current_project_bytes]
-    # Project ceiling, and a free-space floor on the drive: C: here shares
-    # space with a pagefile that Windows grows whenever it likes.
+    # two limits: the project has to stay under the ceiling, and the drive has to keep
+    # FREE_FLOOR_GB free, because Windows grows its pagefile on C: whenever it wants
     local incoming="$1" current="${2:-}" free ceiling floor
     [[ -n "$current" ]] || current="$(project_bytes)"
     free="$(free_bytes)"
@@ -95,8 +96,7 @@ require_space() {   # <incoming_bytes> [current_project_bytes]
     fi
 }
 
-# ---- resource logging --------------------------------------------------
-
+################## time, memory and disk of each stage ##################
 STAGE_T0=""
 STAGE_DISK0=""
 
@@ -145,8 +145,8 @@ run_r_measured() {   # <label> <script.R> [args...]
 }
 
 run_python_measured() {   # <label> <script> [args...]; peak RSS in MB ends up in MEASURED_RSS
-    # measure.py gets the interpreter, not in_env.sh: Windows can't start a
-    # shell script as a process. GNU time has no Windows build either.
+    # measure.py gets the python executable, not in_env.sh, because Windows cannot start a shell script as a process
+    # (GNU time does not exist on Windows either, which is why measure.py is there at all)
     local label="$1"; shift
     local py
     py="$(env_python_exe)"
@@ -159,5 +159,5 @@ run_python_measured() {   # <label> <script> [args...]; peak RSS in MB ends up i
     "$ROOT/scripts/lib/in_env.sh" python "$ROOT/scripts/lib/measure.py" \
         --label "$label" --log "$(native_path "$ROOT/logs/measure.tsv")" -- "$(native_path "$py")" "$@" || rc=$?
     MEASURED_RSS="$(awk -F'\t' -v l="$label" '$1 == l {v = $4} END {print (v == "" ? "NA" : v)}' "$ROOT/logs/measure.tsv")"
-    return $rc   # 05_pilot_rules.sh acts on exit code 10
+    return $rc   # 05_pilot_rules.sh looks for exit code 10
 }

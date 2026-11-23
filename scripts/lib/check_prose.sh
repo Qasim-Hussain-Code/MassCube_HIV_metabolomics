@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Dashes, curly quotes, emoji and the banned words in tracked prose and comments; exit 1 on any hit.
+# looks for dashes, curly quotes, emoji and banned words in the tracked prose and comments, and exits with 1 if it finds any
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
-# grep -P won't run outside a UTF-8 locale, and its exit 2 must not pass as "none found"
+# grep -P needs a UTF-8 locale, and its exit code 2 must not be read as "nothing found"
 export LC_ALL=C.UTF-8 LANG=C.UTF-8
 
 mapfile -t TEXT < <(git ls-files | grep -vE '\.(png|pdf|gz|jpg|jpeg|tiff|pkl|zip)$')
@@ -19,7 +19,7 @@ case $rc in
     *) echo "the character check itself failed (grep exit $rc)"; status=1 ;;
 esac
 
-# comment lines and docstrings; this file is left out since it holds the list
+# the comment lines and docstrings of every script, except this one, which holds the word list
 comments() {
     local f
     for f in $(git ls-files '*.sh' '*.py' '*.R' | grep -v 'check_prose.sh'); do
@@ -36,7 +36,7 @@ echo "== banned words and phrases =="
 hits="$( { grep -niE -- "$WORDS" "${PROSE[@]}" 2>/dev/null || true; comments | grep -iE -- "$WORDS" || true; } )"
 if [[ -n "$hits" ]]; then echo "$hits"; status=1; else echo "none"; fi
 
-# only the statistical sense of robust is allowed, and grep can't tell, so these get read by eye
+# robust is fine in its statistical sense, but grep cannot tell, so we list these to read by eye
 echo "== uses of 'robust', to be read (not failed) =="
 { grep -niw -- "robust" "${PROSE[@]}" 2>/dev/null || true; comments | grep -iw -- "robust" || true; } | sed 's/^/  /'
 

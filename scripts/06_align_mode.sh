@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Align one mode once all its files are done, then free its scan caches.
+# aligns one ion mode once all its files are processed, then deletes its scan caches
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,6 +21,7 @@ STAGE="06_align_$MODE"
 stage_skip_if_done "$STAGE" "$FORCE"
 stage_start "$STAGE"
 
+# 2.5 to 3.2 hours per mode on our laptop, most of it MassCube's feature grouping
 run_python_measured "$STAGE" "$(native_path "$ROOT/scripts/lib/align_mode.py")" --root "$(native_path "$ROOT")" --mode "$MODE"
 
 stage_finish "$STAGE" "$MEASURED_RSS" "$(awk -F'\t' 'NR == 2 {printf "%s aligned features from %s files", $3, $2}' "$ROOT/results/${MODE}_alignment_summary.tsv")"

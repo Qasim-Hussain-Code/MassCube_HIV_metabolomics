@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# Post hoc checks, none of them pre-registered: run order, mass calibration and the zero heights in the QC RSD.
-
-from __future__ import annotations
+# post hoc checks, none of them pre-registered: run order, mass calibration and the zero heights in the QC RSD
 
 import argparse
 import os
@@ -13,14 +11,14 @@ import pandas as pd
 from scipy import stats
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mc_common import MODES  # noqa: E402
-from qc_filters import RSD_MAX, filter_mode, representatives  # noqa: E402
+from mc_common import MODES
+from qc_filters import RSD_MAX, filter_mode, representatives
 
 SEARCHES = ["identity_search", "identity_search_with_rt", "fuzzy_search"]
 
 
-def blocks(study: pd.DataFrame) -> str:
-    # runs of one subgroup in injection order, QCs skipped
+def blocks(study):
+    # runs of one subgroup in injection order, with the QCs skipped
     s = study.sort_values("injection_order")
     out, cur, first, last = [], None, None, None
     for sub, o in zip(s["subgroup"], s["injection_order"]):
@@ -33,14 +31,14 @@ def blocks(study: pd.DataFrame) -> str:
     return "; ".join(out)
 
 
-def level2(search, sim, peaks, ppm, centre: float):
-    # level_of() in annotate.py with its 10 ppm window moved to centre. The tables round similarity
-    # to 4 decimals, so >= keeps what level_of passed at 0.70004.
+def level2(search, sim, peaks, ppm, centre):
+    # level_of() in annotate.py, with its 10 ppm window moved to centre
+    # the tables round similarity to 4 decimals, so >= keeps what level_of passed at 0.70004
     return (search == "identity_search") & (sim >= 0.7) & (peaks >= 3) & ppm.notna() & ((ppm - centre).abs() <= 10)
 
 
-def control_passes(ann, hits, first, det, study, centre: float) -> list[str]:
-    # the positive control as qc_filters.py computes it, with levels from the moved window
+def control_passes(ann, hits, first, det, study, centre):
+    # the positive control as qc_filters.py does it, with the levels from the moved window
     lv = np.where(level2(ann["search_mode"], ann["similarity"], ann["matched_peak_number"], ann["precursor_ppm"], centre), 2,
                   np.where(ann["search_mode"].isin(SEARCHES), 3, 4))
     # the GNPS drug spectra were searched by identity only
@@ -62,12 +60,12 @@ def control_passes(ann, hits, first, det, study, centre: float) -> list[str]:
     return passing
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     a = ap.parse_args()
     res = os.path.join(a.root, "results")
-    # nanstd in filter_mode on features with one finite value; they fail the filter either way
+    # nanstd in filter_mode warns on features with only one value, and they fail the filter anyway
     warnings.filterwarnings("ignore", "Degrees of freedom", RuntimeWarning)
     drugs = pd.read_csv(os.path.join(a.root, "config", "antiretrovirals.tsv"), sep="\t")
     first = {k.split("-")[0]: d for k, d in zip(drugs["inchikey"], drugs["drug"]) if isinstance(k, str) and k != "NA"}
@@ -82,6 +80,7 @@ def main() -> None:
         study = order[~order["is_qc"].astype(bool)]
         inc = samples[~samples["excluded"].astype(bool)]
 
+        ################## run order ##################
         add(mode, "study injections in run order", blocks(study), "subgroup and first-last injection of each unbroken run; QCs in between are skipped")
         hc = study.loc[study["group"] == "HC", "injection_order"]
         inside = study[(study["group"] == "PLWH") & study["injection_order"].between(hc.min(), hc.max())]
@@ -95,7 +94,7 @@ def main() -> None:
             "; ".join(f"batch {b}: " + ", ".join(f"{int(r.get(g, 0))} {g}" for g in ("PLWH", "HC", "QC")) for b, r in per_batch.iterrows()),
             "MassCube's label_batch_id on the acquisition times")
 
-        # how much of group the order covariate of 09_statistics.R can explain
+        # how much of the group the order covariate of 09_statistics.R can explain
         o = inc["injection_order"].to_numpy(float)
         z = (o - o.mean()) / o.std(ddof=1)
         x = np.column_stack([np.ones_like(z), z, z**2])
@@ -105,7 +104,8 @@ def main() -> None:
         add(mode, "R2 of group on injection order and its square", round(r2, 3),
             f"included samples; the group coefficient's variance is inflated {1 / (1 - r2):.1f} times when order is in the model")
 
-        # calibration: the internal standard needs no annotation, so it sets the offset
+        ################## mass calibration ##################
+        # the internal standard needs no annotation, so it sets the offset
         ann = pd.read_csv(os.path.join(res, f"{tag}_annotation.tsv.gz"), sep="\t")
         hits = pd.read_csv(os.path.join(res, f"{tag}_drug_hits.tsv"), sep="\t")
         detected = pd.read_csv(os.path.join(res, f"{tag}_detected.tsv.gz"), sep="\t")
@@ -123,7 +123,8 @@ def main() -> None:
             passing = control_passes(ann, hits, first, detected.set_index("feature_ID"), study, centre)
             add(mode, f"antiretrovirals passing the control rule, window {label}", len(passing), ", ".join(passing) or "none")
 
-        # the LOWESS tables feed one sensitivity analysis only; how far the fit pushes heights
+        ################## LOWESS tables ##################
+        # they feed one sensitivity analysis only; this shows how far the fit pushes the heights
         lw_path = os.path.join(res, f"{tag}_height_normalised_with_lowess.tsv.gz")
         if os.path.exists(lw_path):
             lw = pd.read_csv(lw_path, sep="\t").set_index("feature_ID")
@@ -132,7 +133,8 @@ def main() -> None:
             add(mode, "features whose LOWESS-corrected maximum exceeds 10 times their raw maximum", int((ratio > 10).sum()),
                 f"{int((ratio > 100).sum())} exceed 100 times; {len(ratio)} features compared")
 
-        # zero heights: rsd() in qc_filters.py counts them as values, everything else as missing
+        ################## zero heights in the QC RSD ##################
+        # rsd() in qc_filters.py counts a zero as a value, while everything else treats it as missing
         height = pd.read_csv(os.path.join(res, f"{tag}_height_normalised.tsv.gz"), sep="\t")
         qcs = list(order.loc[order["is_qc"].astype(bool) & ~order["conditioning_qc"].astype(bool), "sample_name"])
         cols = list(inc["sample_name"])
@@ -141,7 +143,8 @@ def main() -> None:
             add(mode, f"features passing the filters, QC RSD with {label}", int(q["passes"].sum()))
             add(mode, f"representatives, QC RSD with {label}", len(representatives(ann, q, height, cols)))
 
-        # drift: do QCs run outside the HC stretch differ from those inside it the way PLWH differ from HC?
+        ################## QC drift against the group difference ##################
+        # do the QCs run outside the HC stretch differ from those inside it in the same way PLWH differ from HC?
         lim = pd.read_csv(os.path.join(res, f"{tag}_limma.tsv.gz"), sep="\t")
         qo = order[order["sample_name"].isin(qcs)]
         q_in = list(qo.loc[qo["injection_order"].between(hc.min(), hc.max()), "sample_name"])

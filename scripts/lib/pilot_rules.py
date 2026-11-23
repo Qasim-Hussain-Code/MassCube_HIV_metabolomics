@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-# Prereg sections 7 and 15: m/z rule on the pilot (widen to 0.015 Da if the p99 m/z range > 0.01, never narrow)
-# and a projection for the whole mode, written before it runs. Exit 10 = widened, 05_pilot_rules.sh redoes the pilot.
-
-from __future__ import annotations
+# prereg sections 7 and 15: the m/z rule on the pilot files and a projection for the whole mode, made before it runs
+# exit code 10 means the tolerance was widened, and 05_pilot_rules.sh then processes the pilot again
 
 import argparse
 import csv
@@ -13,15 +11,16 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from disk_usage import tree_bytes  # noqa: E402
-from mc_common import MODES, internal_standard, match_top_features, read_conf, read_manifest, read_single, set_parameter  # noqa: E402
-from process_mode import pilot_files  # noqa: E402
+from disk_usage import tree_bytes
+from mc_common import MODES, internal_standard, match_top_features, read_conf, read_manifest, read_single, set_parameter
+from process_mode import pilot_files
 
+# widen to 0.015 Da if the 99th percentile of the m/z range is over 0.01 Da, and never narrow
 LIMIT_DA = 0.01
 WIDENED_DA = 0.015
 
 
-def main() -> int:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--mode", required=True, choices=sorted(MODES))
@@ -62,6 +61,7 @@ def main() -> int:
     if len(have) < 2:
         sys.exit("the m/z rule needs at least two processed pilot files")
 
+    ################## the m/z rule ##################
     tables = {n: read_single(os.path.join(single, n + ".txt")) for n in have}
     ref, matched = match_top_features(tables, top=200, mz_tol=0.02, rt_tol=0.5)
     spread = matched.groupby("feature")["mz"].agg(lambda x: x.max() - x.min())
@@ -79,7 +79,7 @@ def main() -> int:
         "mz_tol_alignment_before": float(params["mz_tol_alignment"]), "decision": decision,
         "evaluated": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%dT%H:%M:%SZ"),
     }])
-    # A widened mode runs the rule twice; the first row is the decision itself, so append, don't overwrite
+    # a widened mode runs the rule twice and the first row is the decision itself, so we add rows instead of overwriting
     path = os.path.join(out_dir, f"{tag}_mz_rule.tsv")
     if os.path.exists(path) and not a.test:
         rule = pd.concat([pd.read_csv(path, sep="\t"), rule], ignore_index=True)
@@ -90,6 +90,7 @@ def main() -> int:
         rows.append({"file": n, "subgroup": man.loc[n, "subgroup"], **internal_standard(tables[n], mode)})
     pd.DataFrame(rows).to_csv(os.path.join(out_dir, f"{tag}_pilot_internal_standard.tsv"), sep="\t", index=False)
 
+    ################## projection for the whole mode ##################
     p = man.loc[have]
     num = lambda c: pd.to_numeric(p[c], errors="coerce")
     n_mode = len(table)
@@ -111,7 +112,8 @@ def main() -> int:
         "projected_processing_h": n_mode * (num("convert_s").mean() + num("masscube_s").mean()) / 3600,
         "projected_download_h_at_pilot_rate": num("raw_bytes").mean() * n_mode / max(raw_mb_s, 1e-9) / 1024**2 / 3600,
         "project_gb_now": project_now / 1024**3,
-        # now, minus the pilot's raw files, plus every remaining file's outputs and one raw+mzML in flight
+        # the project now, minus the pilot's raw files, plus the outputs of every file still to come
+        # and one raw file and mzML on disk at the same time
         "projected_peak_gb": (project_now - kept_raw + (n_mode - len(have)) * per_file_out
                               + num("raw_bytes").max() + num("mzml_bytes").max()) / 1024**3,
         "ceiling_gb": float(conf["DISK_CEILING_GB"]),

@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# config/python_packages.tsv and tool_versions.tsv. The database md5 noted here is what 07 checks its download against.
-
-from __future__ import annotations
+# writes config/python_packages.tsv and config/tool_versions.tsv; stage 07 checks the database download against the md5 noted here
 
 import argparse
 import datetime
@@ -13,22 +11,22 @@ import urllib.request
 from importlib.metadata import distributions, version
 from pathlib import Path
 
-ZENODO_DB_RECORD = "19121645"  # any version of the record; the newest is looked up from it below
+ZENODO_DB_RECORD = "19121645"  # any version of the record works, the newest is looked up from it below
 
 
-def fetch_json(url: str, tries: int = 4) -> dict:
+def fetch_json(url, tries=4):
     last = None
     for i in range(tries):
         try:
             with urllib.request.urlopen(url, timeout=120) as r:
                 return json.load(r)
-        except OSError as e:  # slow links here drop connections now and then
+        except OSError as e:  # our slow link drops connections now and then
             last = e
-            time.sleep(3 * (i + 1))  # an immediate retry meets the same dropped link
+            time.sleep(3 * (i + 1))  # an immediate retry only meets the same dropped link
     raise RuntimeError(f"could not fetch {url}: {last}")
 
 
-def newest_database() -> dict:
+def newest_database():
     rec = fetch_json(f"https://zenodo.org/api/records/{ZENODO_DB_RECORD}")
     versions = fetch_json(f"https://zenodo.org/api/records/{ZENODO_DB_RECORD}/versions?sort=version&size=25")
     hits = sorted(versions["hits"]["hits"], key=lambda h: h["metadata"]["publication_date"])
@@ -48,13 +46,13 @@ def newest_database() -> dict:
     }
 
 
-def masscube_wheel_sha256(v: str) -> str:
+def masscube_wheel_sha256(v):
     d = fetch_json(f"https://pypi.org/pypi/masscube/{v}/json")
     wheels = [u for u in d["urls"] if u["filename"].endswith(".whl")]
     return wheels[0]["digests"]["sha256"] if wheels else "NA"
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--trfp-version", required=True)

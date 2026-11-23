@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-# One mode, all files processed: run order, RT and drift rules (prereg 5 to 7), MassCube alignment, then clean-up.
-# --test aligns whatever is there into work/<mode>/test/ and touches nothing else.
-
-from __future__ import annotations
+# one ion mode, once all its files are processed: run order, the RT and drift rules (prereg 5 to 7), MassCube alignment, clean-up
+# --test aligns whatever is there into work/<mode>/test/ and leaves everything else alone
 
 import argparse
 import gzip
@@ -16,16 +14,18 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from disk_usage import tree_bytes  # noqa: E402
-from mc_common import (MODES, internal_standard, match_top_features, mode_params, read_manifest,  # noqa: E402
+from disk_usage import tree_bytes
+from mc_common import (MODES, internal_standard, match_top_features, mode_params, read_manifest,
                        read_single, run_order, set_parameter)
 
+# prereg section 7
 RT_LIMIT_MIN = 0.05
 DRIFT_MIN_QC = 8
 DRIFT_MAX_GAP = 20
 
 
-def longest_gap(meta: pd.DataFrame, qc: pd.Series) -> int:
+def longest_gap(meta, qc):
+    # the longest run of study injections without a QC between them
     run = best = 0
     for is_study, is_qc in zip(~meta["is_qc"] & ~meta["is_blank"], qc):
         if is_qc:
@@ -36,7 +36,7 @@ def longest_gap(meta: pd.DataFrame, qc: pd.Series) -> int:
     return best
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--mode", required=True, choices=sorted(MODES))
@@ -59,7 +59,8 @@ def main() -> None:
     if missing and not a.test:
         sys.exit(f"{mode}: {len(missing)} of {len(table)} files not processed yet ({', '.join(missing[:8])}...)")
 
-    # run order goes back into the sample table too
+    ################## run order ##################
+    # the run order goes back into the sample table as well
     man = read_manifest(root, mode).set_index("sample_name")
     order = pd.DataFrame({
         "injection_order": meta["analytical_order"] + 1,
@@ -76,7 +77,8 @@ def main() -> None:
         table["batch"] = [str(pos.loc[n, "batch_id"]) for n in table["sample_name"]]
         table.to_csv(os.path.join(root, "config", f"sample_table_{tag}.csv"), index=False, lineterminator="\n")
 
-    # correct_rt on if the median RT range across QCs > 0.05 min
+    ################## retention time rule ##################
+    # correct_rt goes on if the median RT range across the QCs is over 0.05 min
     qc_names = list(meta.loc[meta["is_qc"] & ~meta["conditioning_qc"], "sample_name"])
     tables = {n: read_single(os.path.join(single, n + ".txt")) for n in meta["sample_name"]}
     if len(qc_names) >= 2:
@@ -90,7 +92,9 @@ def main() -> None:
                    "rt_range_median_min": rt_median, "rt_range_p95_min": float(rt_range.quantile(0.95)) if len(rt_range) else np.nan,
                    "limit_min": RT_LIMIT_MIN, "correct_rt": correct_rt}]).to_csv(os.path.join(out, f"{tag}_rt_rule.tsv"), sep="\t", index=False)
 
-    # LOWESS only with >= 8 usable QCs, a QC either side of the study samples, and no stretch of > 20 samples without one
+    ################## drift rule ##################
+    # LOWESS only with at least 8 usable QCs, a QC before and after the study samples,
+    # and no stretch of more than 20 study samples without a QC
     usable_qc = meta["is_qc"] & ~meta["conditioning_qc"]
     study_idx = meta.index[~meta["is_qc"] & ~meta["is_blank"]]
     qc_idx = meta.index[usable_qc]
@@ -105,6 +109,7 @@ def main() -> None:
         set_parameter(root, tag, "correct_rt", "true" if correct_rt else "false")
         set_parameter(root, tag, "signal_normalization", "true" if drift else "false")
 
+    ################## MassCube alignment and gap filling ##################
     params = mode_params(root, tag)
     if a.test:
         params.correct_rt = correct_rt
@@ -122,16 +127,17 @@ def main() -> None:
     ft = convert_features_to_df(features=features, sample_names=params.sample_metadata.iloc[:, 0], quant_method=params.quant_method)
     output_feature_table(ft, os.path.join(params.project_file_dir, "aligned_feature_table_before_annotation.txt"))
 
-    # Grouping before annotation, unlike MassCube: it reads the .mzpkl caches and quietly
-    # leaves features ungrouped without them, and the caches have to go before the
-    # database comes down. So a library adduct can't feed in here (deviation 2).
+    ################## feature grouping ##################
+    # MassCube groups after annotation, but grouping reads the .mzpkl caches and quietly leaves
+    # features ungrouped without them, and the caches have to go before the database is downloaded,
+    # so we group here (deviation 2); a library adduct can then not be used for grouping
     t0 = time.monotonic()
     group_features_after_alignment(features, params)
     for f in features:
         f.isotope_signals = convert_signals_to_string(f.isotope_signals)
     t_group = time.monotonic() - t0
-    # one gzipped copy, after grouping (positive: 1.14 GB to 0.24): the 3.3 GB database
-    # has to fit beside both modes' features under the 9.5 GB ceiling
+    # one gzipped copy, after grouping (positive mode: 1.14 GB down to 0.24 GB),
+    # because the 3.3 GB database has to fit next to both modes' features under the 9.5 GB ceiling
     with gzip.open(os.path.join(params.project_file_dir, "aligned_features_grouped.pkl.gz"), "wb", compresslevel=6) as fh:
         pickle.dump(features, fh)
 
@@ -144,7 +150,8 @@ def main() -> None:
                      **internal_standard(t, mode)})
     pd.DataFrame(rows).to_csv(os.path.join(out, f"{tag}_injection_metrics.tsv"), sep="\t", index=False)
 
-    # caches out, tables gzipped (~28 MB to ~10 each), or the other mode won't fit
+    ################## clean up ##################
+    # delete the scan caches and gzip the feature tables (about 28 MB down to 10 each), or the other mode will not fit
     before_bytes = tree_bytes(root)
     if not a.test:
         for n in meta["sample_name"]:

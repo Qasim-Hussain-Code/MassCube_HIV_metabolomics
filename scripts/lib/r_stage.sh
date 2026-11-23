@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# r_stage.sh <stage> <script.R> [--force]: same as py_stage.sh, for R
+# the same as py_stage.sh, for an R script
+# usage: r_stage.sh <stage> <script.R> [--force]
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=common.sh

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-# Elastic net PLWH vs HC, exploratory, not a diagnostic (prereg 12). 10 x 5-fold nested CV; imputation and
-# scaling are fitted inside each training fold. Third model = same thing with the labels permuted once.
-
-from __future__ import annotations
+# elastic net for PLWH against HC, exploratory and not a diagnostic test (prereg 12)
+# 10 x 5-fold nested cross-validation, with imputation and scaling fitted inside each training fold;
+# the third model is the same thing with the labels permuted once
 
 import argparse
 import os
@@ -20,14 +19,15 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mc_common import MODES, read_conf  # noqa: E402
+from mc_common import MODES, read_conf
 
+# the pre-registered grid
 L1_RATIOS = [0.1, 0.5, 0.9]
 CS = list(np.logspace(-3, 2, 12))
 
 
 class HalfMin(BaseEstimator, TransformerMixin):
-    # half the training-fold minimum = min - 1 on log2
+    # fills a missing value with half the training-fold minimum, which is the minimum minus 1 on log2
 
     def fit(self, x, y=None):
         self.fill_ = np.nanmin(x, axis=0) - 1
@@ -41,7 +41,8 @@ class HalfMin(BaseEstimator, TransformerMixin):
         return x
 
 
-def participant_matrix(res: str, drugs: bool) -> tuple[pd.DataFrame, pd.Series]:
+def participant_matrix(res, drugs):
+    # both modes side by side, one row per participant
     blocks, groups = [], {}
     for tag in MODES:
         s = pd.read_csv(os.path.join(res, f"{tag}_samples.tsv"), sep="\t")
@@ -61,11 +62,11 @@ def participant_matrix(res: str, drugs: bool) -> tuple[pd.DataFrame, pd.Series]:
     return x, y
 
 
-def fit_fold(x: np.ndarray, y: np.ndarray, train: np.ndarray, test: np.ndarray, r: int, k: int, seed: int) -> tuple:
+def fit_fold(x, y, train, test, r, k, seed):
     inner = StratifiedKFold(5, shuffle=True, random_state=seed + 100 + r)
-    # LogisticRegressionCV searches the pre-registered grid on the same inner folds a GridSearchCV
-    # would, warm-starting along C. GridSearchCV was ~27,000 saga fits and hadn't finished the
-    # simulated test in 45 min. A looser tol (1e-3) changed the chosen C, so the default stays.
+    # LogisticRegressionCV searches the pre-registered grid on the same inner folds a GridSearchCV would,
+    # warm-starting along C; GridSearchCV was about 27,000 saga fits and had not finished the simulated test in 45 min
+    # a looser tol (1e-3) changed the chosen C, so we keep the default
     pipe = Pipeline([("impute", HalfMin()), ("scale", StandardScaler()),
                      ("clf", LogisticRegressionCV(Cs=CS, l1_ratios=L1_RATIOS, solver="saga", cv=inner, scoring="roc_auc",
                                                   max_iter=5000, n_jobs=1, refit=True, random_state=seed,
@@ -77,8 +78,8 @@ def fit_fold(x: np.ndarray, y: np.ndarray, train: np.ndarray, test: np.ndarray, 
         "l1_ratio": float(np.ravel(clf.l1_ratio_)[0]), "nonzero": int(np.sum(clf.coef_ != 0))}
 
 
-def nested_cv(x: np.ndarray, y: np.ndarray, seed: int, jobs: int) -> tuple[np.ndarray, list[dict]]:
-    # 50 outer folds in parallel, each with fixed seeds, so the result doesn't depend on the worker count
+def nested_cv(x, y, seed, jobs):
+    # the 50 outer folds run in parallel, each with fixed seeds, so the number of workers does not change the result
     folds = [(train, test, r, k) for r in range(10)
              for k, (train, test) in enumerate(StratifiedKFold(5, shuffle=True, random_state=seed + r).split(x, y))]
     out = Parallel(n_jobs=jobs, backend="loky")(delayed(fit_fold)(x, y, tr, te, r, k, seed) for tr, te, r, k in folds)
@@ -88,7 +89,8 @@ def nested_cv(x: np.ndarray, y: np.ndarray, seed: int, jobs: int) -> tuple[np.nd
     return probs.mean(axis=0), [c for *_, c in out]
 
 
-def bootstrap_ci(y: np.ndarray, p: np.ndarray, seed: int, n: int = 2000) -> tuple[float, float]:
+def bootstrap_ci(y, p, seed, n=2000):
+    # stratified bootstrap of the out-of-fold probabilities
     rng = np.random.default_rng(seed)
     pos, neg = np.where(y == 1)[0], np.where(y == 0)[0]
     aucs = [roc_auc_score(y[idx], p[idx]) for idx in
@@ -96,7 +98,7 @@ def bootstrap_ci(y: np.ndarray, p: np.ndarray, seed: int, n: int = 2000) -> tupl
     return float(np.percentile(aucs, 2.5)), float(np.percentile(aucs, 97.5))
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--jobs", type=int, default=0)
@@ -106,6 +108,7 @@ def main() -> None:
     seed = int(conf["SEED"])
     jobs = a.jobs or max(1, int(conf["THREADS"]) - 2)
 
+    # this took about 12 hours on our laptop with 14 workers
     rows, preds = [], {}
     for name, drugs, permute in (("drug features excluded", False, False),
                                  ("drug features excluded, labels permuted", False, True),

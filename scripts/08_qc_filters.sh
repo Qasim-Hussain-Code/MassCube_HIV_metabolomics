@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Injection QC, feature filters, antiretroviral control; writes the matrices 09 reads.
+# checks the injections, filters the features, runs the antiretroviral control and writes the tables that 09 reads
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

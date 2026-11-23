@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# py_stage.sh <stage> <script.py> [--force]: stamp and resource row around a Python script
+# runs a Python script as a stage, with its stamp and resource row
+# usage: py_stage.sh <stage> <script.py> [--force]
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=common.sh

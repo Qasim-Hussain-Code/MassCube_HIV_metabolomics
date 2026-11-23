@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# in_env.sh python|Rscript|prog args... -- runs from env/ without conda activate
+# runs python, Rscript or any other program from env/ without conda activate
+# usage: in_env.sh python|Rscript|prog args...
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV="$ROOT/env"
@@ -7,10 +8,10 @@ if [[ ! -d "$ENV" ]]; then
     echo "in_env.sh: no environment at $ENV; run scripts/01_install.sh" >&2
     exit 1
 fi
-# conda Python and R on Windows only find their DLLs with Library/ on PATH
+# on Windows, conda's Python and R only find their DLLs when Library/ is on the PATH
 export PATH="$ENV:$ENV/Library/mingw-w64/bin:$ENV/Library/usr/bin:$ENV/Library/bin:$ENV/Scripts:$ENV/bin:$ENV/Lib/R/bin/x64:$PATH"
 export CONDA_PREFIX="$ENV"
-# keep matplotlib and numba caches out of ~ so the disk budget counts them
+# keep the matplotlib and numba caches inside the project so the disk budget counts them
 export MPLCONFIGDIR="$ROOT/.cache/matplotlib"
 export NUMBA_CACHE_DIR="$ROOT/.cache/numba"
 export PYTHONDONTWRITEBYTECODE=1

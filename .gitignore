@@ -1,8 +1,8 @@
-# Spectra, their conversions and the MS/MS database. A raw file here is
-# about 300 MB and the database alone is 3.3 GB; the download stages
-# fetch and checksum them again, so none of it belongs in the history.
-# data/* rather than data/: git cannot re-include a file inside an
-# excluded directory, and data/README.md has to be tracked.
+# spectra, their conversions and the MS/MS database
+# a raw file is about 300 MB and the database alone 3.3 GB, and the download stages
+# fetch and check them again, so none of it belongs in git
+# data/* and not data/, because git cannot bring back a file inside an ignored folder,
+# and data/README.md has to be tracked
 data/*
 !data/README.md
 work/
@@ -14,18 +14,16 @@ work/
 *.pkl
 *.msp
 
-# The conda environment, Miniforge if it had to be installed here, and
-# every package cache. They sit inside the project on purpose, so that
-# `du -sb .` measures the whole footprint against the disk budget.
+# the conda environment, Miniforge if it had to be installed here, and every package cache
+# they sit inside the project on purpose, so that du -sb . measures everything against the disk budget
 env/
 miniforge/
 .cache/
 
-# Machine configuration written by scripts/00_configure.sh
+# machine settings written by scripts/00_configure.sh
 project.conf
 
-# Console logs and stage stamps are specific to one run; the measured
-# resource tables beside them are tracked.
+# console logs and stage stamps belong to one run; the measured resource tables next to them are tracked
 logs/*.log
 logs/*.done
 
@@ -36,7 +34,7 @@ __pycache__/
 .RData
 .Rproj.user/
 
-# Editor and operating system files
+# editor and operating system files
 .vscode/
 .idea/
 .DS_Store

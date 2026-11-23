@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-# Both modes against the MassCube MS/MS database and the GNPS antiretroviral spectra, then
-# LOWESS (if 06 switched it on) and PQN. Prereg sections 8 and 9.
-
-from __future__ import annotations
+# annotates both modes against the MassCube MS/MS database and the GNPS antiretroviral spectra,
+# then runs LOWESS (if stage 06 switched it on) and PQN; prereg sections 8 and 9
 
 import argparse
 import copy
@@ -18,28 +16,29 @@ import pandas as pd
 import psutil
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from disk_usage import tree_bytes  # noqa: E402
-from fetch import download  # noqa: E402
-from mc_common import MODES, mode_params, read_conf  # noqa: E402
+from disk_usage import tree_bytes
+from fetch import download
+from mc_common import MODES, mode_params, read_conf
 
 GNPS_RECORD = "17232042"
 GNPS_SPECTRA = "GNPS_Drug_Library_Spectra_Drugs_and_Metabolites.mgf"
 GNPS_META = "GNPS_Drug_Library_Metadata_Drugs.csv"
-# (label, molecules, mass added). The names can't be trusted for this: some "M+H" records sit at [2M+Na]+
+# (label, molecules, mass added); we work the adduct out from the mass, because the names in the
+# library cannot be trusted for this (some "M+H" records sit at [2M+Na]+)
 ADDUCTS = [("[M+H]+", 1, 1.007276), ("[M+Na]+", 1, 22.989218), ("[M+NH4]+", 1, 18.033823), ("[M+K]+", 1, 38.963158),
            ("[M+H-H2O]+", 1, -17.003289), ("[2M+H]+", 2, 1.007276), ("[2M+Na]+", 2, 22.989218),
            ("[M-H]-", 1, -1.007276), ("[M+Cl]-", 1, 34.969402), ("[M+FA-H]-", 1, 44.998201), ("[2M-H]-", 2, -1.007276)]
 SLIM_DROP = ["MS2", "matched_MS2", "peak_shape", "isotopes"]
 
 
-def check_space(root: str, conf: dict, incoming: int) -> None:
+def check_space(root, conf, incoming):
     used, free = tree_bytes(root), shutil.disk_usage(root).free
     if used + incoming > float(conf["DISK_CEILING_GB"]) * 1024**3 or free - incoming < float(conf["FREE_FLOOR_GB"]) * 1024**3:
         sys.exit(f"disk budget: project {used / 1024**3:.2f} GB, {free / 1024**3:.2f} GB free, "
                  f"next download {incoming / 1024**3:.2f} GB; stopping")
 
 
-def fetch_database(root: str, conf: dict) -> str:
+def fetch_database(root, conf):
     from record_versions import newest_database
     db = newest_database()
     recorded = pd.read_csv(os.path.join(root, "config", "tool_versions.tsv"), sep="\t").set_index("tool").loc["MassCube MS/MS database"]
@@ -55,11 +54,11 @@ def fetch_database(root: str, conf: dict) -> str:
     return dest
 
 
-def drug_library(root: str, conf: dict) -> tuple[str, pd.DataFrame]:
-    # Written as MSP: MassCube 1.2.22 has no index_msp_to_pkl, and load_ms2_db indexes an MSP
-    # in memory with the same unweighted entropy as the main database (deviation 3).
-    # The MGF has no INCHIKEY, ADDUCT or FORMULA field, only INCHI and SMILES (often N/A) and a
-    # free-text NAME, so the InChIKey comes from the record's metadata CSV (gnps_libid = SPECTRUMID).
+def drug_library(root, conf):
+    # we write the drug spectra as an MSP, because MassCube 1.2.22 has no index_msp_to_pkl,
+    # and load_ms2_db indexes an MSP in memory with the same unweighted entropy as the main database (deviation 3)
+    # the MGF has no INCHIKEY, ADDUCT or FORMULA field, only INCHI and SMILES (often N/A) and a free-text NAME,
+    # so the InChIKey comes from the record's metadata CSV (gnps_libid there is SPECTRUMID in the MGF)
     from pyteomics import mgf
     from record_versions import fetch_json
 
@@ -103,7 +102,7 @@ def drug_library(root: str, conf: dict) -> tuple[str, pd.DataFrame]:
             msp.write("\n")
             kept.append({"drug": drug, "ion_mode": mode, "adduct": adduct, "precursor_mz": prec})
     for path in local.values():
-        os.remove(path)  # 338 + 22 MB, and only the subset is needed
+        os.remove(path)  # 338 + 22 MB, and we only need the subset
     summary = (pd.DataFrame(kept, columns=["drug", "ion_mode", "adduct", "precursor_mz"])
                .groupby(["drug", "ion_mode"]).size().rename("spectra").reset_index())
     summary = drugs[["drug", "class"]].merge(summary, on="drug", how="left").fillna({"spectra": 0})
@@ -111,8 +110,9 @@ def drug_library(root: str, conf: dict) -> tuple[str, pd.DataFrame]:
     return out, summary
 
 
-def level_of(f) -> int:
-    # prereg section 9: level 2 needs identity search, similarity > 0.7, >= 3 peaks and <= 10 ppm
+def level_of(f):
+    # prereg section 9: level 2 needs an identity search, similarity over 0.7, at least 3 matched peaks
+    # and the precursor within 10 ppm of the library's
     mode = f.search_mode or ""
     if mode == "identity_search" and f.similarity is not None and f.similarity > 0.7 \
             and (f.matched_peak_number or 0) >= 3 and f.matched_precursor_mz:
@@ -124,7 +124,7 @@ def level_of(f) -> int:
     return 4
 
 
-def annotate_mode(root: str, tag: str, library: str, drug_msp: str | None, out: str, work_files: str) -> None:
+def annotate_mode(root, tag, library, drug_msp, out, work_files):
     from masscube.alignment import convert_features_to_df, output_feature_table, output_feature_to_msp
     from masscube.annotation import annotate_aligned_features
     from masscube.visualization import plot_ms2_matching_from_feature_table
@@ -139,7 +139,8 @@ def annotate_mode(root: str, tag: str, library: str, drug_msp: str | None, out: 
     params.sample_metadata = meta
     names = list(meta.iloc[:, 0])
 
-    # drugs on copies, identity search only, so the main annotation below starts clean
+    ################## drug spectra ##################
+    # on copies of the features and with identity search only, so the main annotation below starts clean
     drug_rows = []
     if drug_msp:
         p_drug = copy.copy(params)
@@ -155,6 +156,7 @@ def annotate_mode(root: str, tag: str, library: str, drug_msp: str | None, out: 
     pd.DataFrame(drug_rows, columns=["feature_ID", "m/z", "RT", "drug", "similarity", "matched_peak_number",
                                      "precursor_ppm", "adduct", "level"]).to_csv(os.path.join(out, f"{tag}_drug_hits.tsv"), sep="\t", index=False)
 
+    ################## MassCube MS/MS database ##################
     params.ms2_library_path = library
     t0 = time.monotonic()
     features = annotate_aligned_features(features, params)
@@ -168,6 +170,7 @@ def annotate_mode(root: str, tag: str, library: str, drug_msp: str | None, out: 
     if params.plot_ms2:
         plot_ms2_matching_from_feature_table(ft, params)
 
+    ################## tables for the next stages ##################
     levels = {f.id: level_of(f) for f in features}
     ann = pd.DataFrame([{
         "feature_ID": f.id, "group_ID": f.feature_group_id, "m/z": round(f.mz, 4), "RT": round(f.rt, 3),
@@ -180,7 +183,7 @@ def annotate_mode(root: str, tag: str, library: str, drug_msp: str | None, out: 
         "level": levels[f.id], "database": f.database} for f in features])
     ann.to_csv(os.path.join(out, f"{tag}_annotation.tsv.gz"), sep="\t", index=False)
 
-    # detected before gap filling, which is what 08's detection filters count
+    # detected before gap filling, which is what the detection filters in stage 08 count
     det = pd.DataFrame(np.array([f.feature_id_arr != -1 for f in features], dtype=np.int8), columns=names)
     det.insert(0, "feature_ID", [f.id for f in features])
     det.to_csv(os.path.join(out, f"{tag}_detected.tsv.gz"), sep="\t", index=False)
@@ -190,7 +193,7 @@ def annotate_mode(root: str, tag: str, library: str, drug_msp: str | None, out: 
     with open(msp, "rb") as src, gzip.open(os.path.join(out, f"{tag}_features.msp.gz"), "wb") as dst:
         shutil.copyfileobj(src, dst)
     if os.path.getsize(os.path.join(out, f"{tag}_features.msp.gz")) > 20 * 1024**2:
-        os.remove(os.path.join(out, f"{tag}_features.msp.gz"))  # too big to track; stays in work/
+        os.remove(os.path.join(out, f"{tag}_features.msp.gz"))  # too big to track, it stays in work/
 
     for quant in ("height", "area"):
         t = convert_features_to_df(features=features, sample_names=names, quant_method=f"peak_{quant}")
@@ -201,10 +204,10 @@ def annotate_mode(root: str, tag: str, library: str, drug_msp: str | None, out: 
           f"LOWESS {'on' if params.signal_normalization else 'off'}")
 
 
-def pqn(t: pd.DataFrame, meta: pd.DataFrame, method: str) -> pd.DataFrame:
-    # MassCube's sample_normalization minus its blank test. 1.2.22 runs that test with no blanks too:
-    # the blank mean is over no columns, so NaN, every feature fails, every factor comes out NaN and
-    # the int64 cast turns every value into -2**63 (what the first run wrote)
+def pqn(t, meta, method):
+    # MassCube's sample_normalization without its blank test
+    # 1.2.22 runs that test even when there are no blanks: the blank mean over no columns is NaN, every feature fails,
+    # every factor comes out NaN, and the int64 cast turns every value into -2**63 (which is what the first run wrote)
     from masscube.normalization import find_normalization_factors, high_quality_feature_selection, sample_normalization_by_factors
     cols = list(meta.iloc[:, 0])
     data = t[cols].to_numpy(copy=True)
@@ -215,13 +218,13 @@ def pqn(t: pd.DataFrame, meta: pd.DataFrame, method: str) -> pd.DataFrame:
     return t
 
 
-def write_normalised(tag: str, params, meta: pd.DataFrame, out: str) -> None:
-    # from the raw tables on disk (MassCube writes whole numbers), so --tables-only gives the same values
+def write_normalised(tag, params, meta, out):
+    # works from the raw tables on disk (MassCube writes whole numbers), so --tables-only gives the same values
     from masscube.normalization import signal_normalization
     meta_n = meta[~meta["conditioning_qc"].astype(bool)].reset_index(drop=True)  # conditioning QCs left out
     cols = ["feature_ID"] + list(meta_n.iloc[:, 0])
 
-    def normalise(quant: str, lowess: bool) -> pd.DataFrame:
+    def normalise(quant, lowess):
         t = pd.read_csv(os.path.join(out, f"{tag}_{quant}_raw.tsv.gz"), sep="\t")[cols]
         if lowess:
             t = signal_normalization(t, meta_n, params.signal_norm_method)
@@ -231,14 +234,14 @@ def write_normalised(tag: str, params, meta: pd.DataFrame, out: str) -> None:
 
     for quant in ("height", "area"):
         normalise(quant, params.signal_normalization).to_csv(os.path.join(out, f"{tag}_{quant}_normalised.tsv.gz"), sep="\t", index=False)
-    # the other LOWESS choice too, for the sensitivity analysis; LOWESS won't run on fewer than 3 QCs
+    # the other LOWESS choice as well, for the sensitivity analysis (LOWESS will not run on fewer than 3 QCs)
     if int(meta_n["is_qc"].sum()) >= 3:
         normalise("height", not params.signal_normalization).to_csv(
             os.path.join(out, f"{tag}_height_normalised_{'without' if params.signal_normalization else 'with'}_lowess.tsv.gz"),
             sep="\t", index=False)
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--test", action="store_true", help="positive mode into work/pos/test/ against --library, no downloads")
@@ -273,8 +276,8 @@ def main() -> None:
     loaded = {library: mca.load_ms2_db(library)}
     load_s, rss1 = time.monotonic() - t0, me.memory_info().rss
     if not a.test:
-        # 3.3 GB, and load_once below serves both modes from memory, so it goes before any
-        # output is written; a rerun fetches it again
+        # the database is 3.3 GB, and load_once below serves both modes from memory,
+        # so we delete it before writing anything; a rerun downloads it again
         os.remove(library)
     es = loaded[library]
     from importlib.metadata import version
@@ -287,7 +290,7 @@ def main() -> None:
     original = mca.load_ms2_db
 
     def load_once(path):
-        # annotate_aligned_features reloads the library on every call; one load serves both modes
+        # annotate_aligned_features loads the library again on every call, so we keep the one copy in memory
         if path not in loaded:
             loaded[path] = original(path)
         return loaded[path]

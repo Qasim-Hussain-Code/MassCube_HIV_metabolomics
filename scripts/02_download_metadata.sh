@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MTBLS9264 ISA-Tab, maf files, EBI checksums and raw file sizes. No spectra.
+# downloads the MTBLS9264 metadata and checksums and gets the size of every raw file (no spectra yet)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,7 +17,7 @@ for arg in "$@"; do
 done
 stage_skip_if_done "$STAGE" "$FORCE"
 stage_start "$STAGE"
-# under 1 MB, so this only guards the free-space floor
+# the metadata is under 1 MB, so this only makes sure the drive keeps its 2 GB free
 require_space $((5 * 1024 * 1024))
 
 run_python_measured "$STAGE" "$(native_path "$ROOT/scripts/lib/fetch_metadata.py")" --root "$(native_path "$ROOT")"

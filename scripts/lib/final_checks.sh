@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks to pass before tagging v1.0; exit 1 if any fails.
+# the checks to pass before the v1.0 tag; exits with 1 if any of them fails
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || exit 1
@@ -23,7 +23,7 @@ echo "== 2. every figure the README shows exists and a script writes it =="
 while read -r fig; do
     if [[ ! -s "$fig" ]]; then echo "MISSING: $fig"; status=1; continue; fi
     stem="$(basename "$fig" .png)"
-    # mirror plots get their names at run time, ms2_<mode>_<id>
+    # the mirror plots get their names at run time (ms2_<mode>_<id>)
     [[ "$stem" == ms2_* ]] && stem="ms2_%s_%d"
     grep -qF -- "$stem" scripts/*.R || { echo "NOT WRITTEN BY A SCRIPT: $fig"; status=1; }
 done < <(grep -oE 'figures/[A-Za-z0-9_./-]+\.png' README.md | sort -u)
@@ -35,7 +35,8 @@ if bash scripts/lib/check_prose.sh > "$ROOT/logs/prose_check.log" 2>&1; then ech
 echo "== 4. no tracked file over 50 MB, repository under 200 MB =="
 big=$(git ls-files -z | xargs -0 stat -c '%s %n' 2>/dev/null | awk '$1 > 52428800')
 if [[ -n "$big" ]]; then echo "$big"; status=1; else echo "largest tracked file: $(git ls-files -z | xargs -0 stat -c '%s %n' | sort -n | tail -1)"; fi
-# size-pack reads 0 while every object is still loose (it did here), so pack what a clone receives instead
+# git count-objects showed 0 here while every object was still loose,
+# so we measure what a clone would download instead
 pack=$(git rev-list --objects --branches --tags | git pack-objects --stdout -q | wc -c)
 echo "branches and tags packed: $(( pack / 1024 / 1024 )) MiB"
 (( pack < 200 * 1024 * 1024 )) || status=1

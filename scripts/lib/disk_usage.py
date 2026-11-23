@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
-# du -sb replacement: scandir gets sizes from the listing, MSYS du opens every file (1.7 s vs 40+ min over env/)
-
-from __future__ import annotations
+# prints the bytes under a folder, like du -sb but much faster on Windows (1.7 s against more than 40 min over env/)
+# os.scandir gets the sizes from the folder listing, while Git Bash's du opens every file
 
 import os
 import sys
 
 
-def tree_bytes(top: str) -> int:
+def tree_bytes(top):
     total = 0
-    seen: set[tuple[int, int]] = set()
+    seen = set()
     stack = [top]
     while stack:
         d = stack.pop()
         try:
             it = os.scandir(d)
-        except OSError:  # locked or vanished between listing and opening
+        except OSError:  # locked, or gone between listing and opening
             continue
         with it:
             for e in it:
@@ -24,7 +23,7 @@ def tree_bytes(top: str) -> int:
                         stack.append(e.path)
                     elif e.is_file(follow_symlinks=False):
                         st = e.stat(follow_symlinks=False)
-                        # hard links once; Windows listings report no inode, hence 01 empties the conda cache
+                        # count hard links once; Windows listings give no inode, which is why 01 empties the conda cache
                         key = (st.st_dev, st.st_ino)
                         if st.st_ino and key in seen:
                             continue

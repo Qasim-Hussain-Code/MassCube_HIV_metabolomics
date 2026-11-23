@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# config/antiretrovirals.tsv: the prereg section 9 drug list with PubChem ids; 07 picks GNPS spectra by InChIKey.
-
-from __future__ import annotations
+# writes config/antiretrovirals.tsv, the drug list of prereg section 9 with PubChem ids; stage 07 picks the GNPS spectra by its InChIKeys
 
 import argparse
 import csv
@@ -11,7 +9,7 @@ import time
 import urllib.parse
 import urllib.request
 
-# Chinese ART regimens of the study period; azvudine and ainuovirine are China-only approvals
+# the antiretrovirals used in China during the study; azvudine and ainuovirine are only approved there
 DRUGS = [
     ("tenofovir", "NRTI"), ("tenofovir disoproxil", "NRTI prodrug"), ("tenofovir alafenamide", "NRTI prodrug"),
     ("emtricitabine", "NRTI"), ("lamivudine", "NRTI"), ("zidovudine", "NRTI"), ("abacavir", "NRTI"),
@@ -23,7 +21,7 @@ DRUGS = [
 ]
 
 
-def pubchem(name: str) -> dict:
+def pubchem(name):
     q = urllib.parse.quote(name, safe="")
     url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{q}/property/InChIKey,MolecularFormula,MonoisotopicMass/JSON"
     last = None
@@ -40,7 +38,7 @@ def pubchem(name: str) -> dict:
     return {"pubchem_cid": "NA", "inchikey": "NA", "formula": "NA", "monoisotopic_mass": "NA"}
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     a = ap.parse_args()

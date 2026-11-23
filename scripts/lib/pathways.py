@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-# KEGG over-representation, exploratory (prereg 12, after Wieder et al. 2021). The background is the
-# endogenous level 2 compounds that passed the filters, never all of KEGG. KEGG lookups are cached in config/.
-
-from __future__ import annotations
+# KEGG over-representation, exploratory (prereg 12, after Wieder et al. 2021)
+# the background is the endogenous level 2 compounds that passed the filters, never all of KEGG; KEGG lookups are kept in config/
 
 import argparse
 import datetime
@@ -20,7 +18,7 @@ import pandas as pd
 from scipy.stats import fisher_exact
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mc_common import MODES  # noqa: E402
+from mc_common import MODES
 
 MIN_MEMBERS = 3
 
@@ -29,14 +27,14 @@ class Refused(Exception):
     pass
 
 
-def get(url: str, tries: int = 5) -> str:
+def get(url, tries=5):
     last = None
     for i in range(tries):
         try:
             with urllib.request.urlopen(url, timeout=120) as r:
                 return r.read().decode("utf-8")
         except urllib.error.HTTPError as e:
-            # 404 is "nothing found"; 400 is KEGG refusing a name it can't search, which no retry fixes
+            # 404 means nothing found, and 400 is KEGG refusing a name it cannot search, which no retry fixes
             if e.code in (400, 404):
                 return ""
             if e.code == 403:
@@ -48,7 +46,8 @@ def get(url: str, tries: int = 5) -> str:
     raise RuntimeError(f"{url}: {last}")
 
 
-def bh(p: np.ndarray) -> np.ndarray:
+def bh(p):
+    # Benjamini-Hochberg
     n = len(p)
     if n == 0:
         return p
@@ -60,16 +59,16 @@ def bh(p: np.ndarray) -> np.ndarray:
     return out
 
 
-def kegg_by_name(name: str) -> tuple[str, str]:
-    # only when exactly one KEGG compound carries the name
+def kegg_by_name(name):
+    # only accepted when exactly one KEGG compound has the name
     if not isinstance(name, str) or not name.strip():
         return "", "no KEGG identifier found"
     try:
-        # safe="": a slash left bare ("Cer 14:1;2O/16:0") reads to KEGG as a find option and gets a 400
+        # safe="" because a bare slash (as in "Cer 14:1;2O/16:0") reads to KEGG as a find option and gets a 400
         txt = get(f"https://rest.kegg.jp/find/compound/{urllib.parse.quote(name.replace(',', ' '), safe='')}")
     except Refused:
-        # KEGG answers some names with 403, e.g. any with "? " in it (the database has "?" where
-        # superscript locants were lost). A real block refuses this one too and stops the run.
+        # KEGG answers some names with 403, for example any with "? " in it (the database has "?" where
+        # superscript numbers were lost); if KEGG is really blocking us, this request fails too and stops the run
         get("https://rest.kegg.jp/list/cpd:C00001")
         return "", "KEGG refused the name search (HTTP 403)"
     hits = [l.split("\t")[0].replace("cpd:", "") for l in txt.splitlines()
@@ -77,12 +76,12 @@ def kegg_by_name(name: str) -> tuple[str, str]:
     return (hits[0], "KEGG exact name match") if len(hits) == 1 else ("", "no KEGG identifier found")
 
 
-def kegg_ids(pairs: list[tuple[str, str]], cache_path: str) -> pd.DataFrame:
+def kegg_ids(pairs, cache_path):
     cache = pd.read_csv(cache_path, sep="\t", dtype=str).fillna("") if os.path.exists(cache_path) else \
         pd.DataFrame(columns=["inchikey", "kegg_id", "source", "retrieved"])
     known = set(cache["inchikey"])
     today = datetime.date.today().isoformat()
-    # KEGG's conv/ maps PubChem SIDs, not CIDs, so the C numbers come from PubChem's synonyms (deviation 4)
+    # KEGG's conv/ maps PubChem SIDs and not CIDs, so the C numbers come from PubChem's synonyms (deviation 4)
     new = []
     try:
         for k, name in pairs:
@@ -100,18 +99,18 @@ def kegg_ids(pairs: list[tuple[str, str]], cache_path: str) -> pd.DataFrame:
                     break
             source = "PubChem synonyms, confirmed in KEGG" if kid else ""
             if not kid:
-                # synonyms are per CID, and the C number can sit on a stereo variant's CID instead
+                # synonyms belong to one CID, and the C number can sit on the CID of a stereo variant instead
                 kid, source = kegg_by_name(name)
             new.append({"inchikey": k, "kegg_id": kid, "source": source, "retrieved": today})
     finally:
-        # kept when a lookup fails too, so the rerun starts where this one stopped
+        # saved even when a lookup fails, so the next run starts where this one stopped
         if new:
             cache = pd.concat([cache, pd.DataFrame(new)], ignore_index=True)
             cache.to_csv(cache_path, sep="\t", index=False)
     return cache
 
 
-def kegg_membership(root: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+def kegg_membership(root):
     links = os.path.join(root, "config", "kegg_pathway_compounds.tsv")
     names = os.path.join(root, "config", "kegg_pathways.tsv")
     if not (os.path.exists(links) and os.path.exists(names)):
@@ -130,7 +129,8 @@ def kegg_membership(root: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     return pd.read_csv(links, sep="\t"), pd.read_csv(names, sep="\t")
 
 
-def ora(bg: pd.DataFrame, links: pd.DataFrame, names: pd.DataFrame) -> pd.DataFrame:
+def ora(bg, links, names):
+    # one-sided Fisher test for every pathway with at least 3 members in the background
     ids = set(bg["kegg_id"])
     sig = set(bg.loc[bg["significant"], "kegg_id"])
     rows = []
@@ -148,7 +148,7 @@ def ora(bg: pd.DataFrame, links: pd.DataFrame, names: pd.DataFrame) -> pd.DataFr
     return out.merge(names[["pathway", "name", "in_hsa"]], on="pathway", how="left").sort_values("p")
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     a = ap.parse_args()
@@ -162,7 +162,7 @@ def main() -> None:
         lim["mode"] = mode
         parts.append(lim)
     comp = pd.concat(parts)
-    # one per InChIKey first block across both modes, lowest q kept
+    # one per InChIKey first block across both modes, keeping the lowest q
     comp["block"] = comp["InChIKey"].str.split("-").str[0]
     comp = comp.sort_values("q").groupby("block").head(1)
     pairs = list(comp[["InChIKey", "annotation"]].drop_duplicates("InChIKey").itertuples(index=False, name=None))
@@ -173,7 +173,7 @@ def main() -> None:
     comp[["block", "InChIKey", "annotation", "mode", "feature_ID", "logFC", "q", "significant", "kegg_id"]].to_csv(
         os.path.join(res, "pathway_background.tsv"), sep="\t", index=False)
     links, names = kegg_membership(root)
-    # human maps as the main result; all reference maps as the sensitivity version
+    # the human maps are the main result and all reference maps the sensitivity version
     hsa_maps = set(names.loc[names["in_hsa"], "pathway"])
     ora(bg, links[links["pathway"].isin(hsa_maps)], names).to_csv(os.path.join(res, "pathway_ora_hsa.tsv"), sep="\t", index=False)
     ora(bg, links, names).to_csv(os.path.join(res, "pathway_ora_reference.tsv"), sep="\t", index=False)

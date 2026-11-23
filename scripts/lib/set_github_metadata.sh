@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GitHub description and topics. Run by hand after a push, not by run_all.sh.
+# sets the GitHub description and topics; run it by hand after a push, run_all.sh does not
 set -euo pipefail
 REPO="${1:-}"
 ARGS=()

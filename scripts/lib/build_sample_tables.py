@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# config/sample_table_{pos,neg}.csv from the deposited ISA-Tab only. Files link to participants by Extract Name, see below.
-
-from __future__ import annotations
+# makes config/sample_table_{pos,neg}.csv from the deposited ISA-Tab alone; files are linked to people by Extract Name (see below)
 
 import argparse
 import collections
@@ -12,10 +10,10 @@ import sys
 
 SUBGROUP = {"Healthy Control": "HC", "Immune Non-Responders": "INR", "Immune Responders": "IR"}
 GROUP = {"HC": "HC", "INR": "PLWH", "IR": "PLWH"}
-EXPECTED = {"HC": 34, "INR": 32, "IR": 38}  # the study factor in s_MTBLS9264.txt
+EXPECTED = {"HC": 34, "INR": 32, "IR": 38}  # the disease factor in s_MTBLS9264.txt
 
 
-def read_isa(path: str) -> list[dict]:
+def read_isa(path):
     with open(path, encoding="utf-8", newline="") as fh:
         rows = list(csv.reader(fh, delimiter="\t"))
     first = {}
@@ -24,12 +22,13 @@ def read_isa(path: str) -> list[dict]:
     return [{h: r[i] if i < len(r) else "" for h, i in first.items()} for r in rows[1:] if any(r)]
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     a = ap.parse_args()
     meta = os.path.join(a.root, "data", "metadata")
 
+    # group of every participant, from the study table
     study = read_isa(os.path.join(meta, "s_MTBLS9264.txt"))
     factor = {}
     for r in study:
@@ -49,7 +48,7 @@ def main() -> None:
         for r in csv.DictReader(fh, delimiter="\t"):
             listing[r["file"]] = r
 
-    def stem(path: str) -> str:
+    def stem(path):
         return os.path.splitext(os.path.basename(path))[0]
 
     counts = []
@@ -59,14 +58,14 @@ def main() -> None:
         if len(assay) != 1:
             sys.exit(f"expected one {mode} assay table, found {assay}")
         table = read_isa(os.path.join(meta, assay[0]))
-        # Negative-mode files carry an "n" prefix that participant names do not.
+        # the negative file names start with an n that the participant names do not have
         prefix = "n" if mode == "negative" else ""
 
-        # Positive table, revision 2: Sample Name is out of step with Extract Name, MS Assay Name,
-        # Derived Spectral Data File and Normalization Name in all 114 rows (QCs sorted first), and
-        # read literally it puts 40 files in the wrong group. The negative table agrees everywhere.
-        # Rechecked on every run -> results/isa_assay_consistency.tsv.
-        def matches(r: dict, col: str) -> bool:
+        # In the positive table (revision 2) the Sample Name column is out of step with Extract Name,
+        # MS Assay Name, Derived Spectral Data File and Normalization Name in all 114 rows (the QCs are
+        # sorted first), and read as it stands it puts 40 files in the wrong group. The negative table
+        # agrees everywhere. We check this again on every run and write it to results/isa_assay_consistency.tsv.
+        def matches(r, col):
             file_id = stem(r["Raw Spectral Data File"]).removeprefix(prefix)
             value = r[col]
             if col in ("MS Assay Name", "Derived Spectral Data File"):
@@ -95,7 +94,8 @@ def main() -> None:
                 sys.exit(f"{raw}: participant {r['Extract Name']} is not in the study table")
             rows.append((raw, r["Extract Name"], sub, "yes"))
             seen.add(raw)
-        # On FTP but in no assay table (QC11): admitted only as a QC, and 04 confirms its polarity from the scans
+        # a file on the FTP that is in no assay table (QC11) is only let in as a QC,
+        # and stage 04 then checks from its scans that the polarity is right
         for raw, r in listing.items():
             if r["mode"] == "unassigned" and raw not in seen:
                 name = stem(raw)
@@ -113,8 +113,8 @@ def main() -> None:
         tag = "pos" if mode == "positive" else "neg"
         out = os.path.join(a.root, "config", f"sample_table_{tag}.csv")
         with open(out, "w", encoding="utf-8", newline="\n") as fh:
-            # is_qc must be the strings yes/no: MassCube silently turns a bool column into all False.
-            # injection_order and batch stay empty until 06 fills them from the acquisition times.
+            # is_qc has to be the strings yes and no, because MassCube quietly reads a true/false column as all False
+            # injection_order and batch stay empty until stage 06 fills them from the acquisition times
             w = csv.writer(fh, lineterminator="\n")
             w.writerow(["sample_name", "is_qc", "is_blank", "group", "subgroup", "participant", "isa_listed",
                         "injection_order", "batch"])

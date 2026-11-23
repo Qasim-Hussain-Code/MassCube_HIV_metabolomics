@@ -1,15 +1,9 @@
-# Conda environment for MassCube_HIV_metabolomics, built into ./env by
-# scripts/01_install.sh so that it is counted in the disk budget.
-#
-# conda-forge only: bioconda has no Windows builds, so ThermoRawFileParser
-# comes from its GitHub release on Windows (bioconda elsewhere) and the
-# Bioconductor packages are installed by BiocManager inside this R, the
-# same arrangement as a conda R on Windows needs anyway. MassCube pins
-# numpy below 2, ms_entropy 1.3.4 and pyteomics 4.6.3 itself; the
-# scientific stack is taken from conda-forge so that pip only adds pure
-# Python packages and wheels. Installed versions are recorded in
-# config/python_packages.tsv, config/r_packages.tsv and
-# config/environment.lock.yml after installation.
+# the conda environment, built into ./env by scripts/01_install.sh so that the disk budget counts it
+# conda-forge only, because bioconda has no Windows builds: on Windows ThermoRawFileParser comes from
+# its GitHub release (bioconda elsewhere), and BiocManager installs the Bioconductor packages inside this R
+# MassCube itself pins numpy below 2, ms_entropy 1.3.4 and pyteomics 4.6.3, and we take the rest of the
+# scientific packages from conda-forge so that pip only adds pure Python packages and wheels
+# the versions that got installed are in python_packages.tsv, r_packages.tsv and environment.lock.yml
 name: masscube_hiv
 channels:
   - conda-forge

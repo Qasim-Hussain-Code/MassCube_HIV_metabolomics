@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-# Injection QC, run-order test, feature filters, antiretroviral control, PCA (prereg 5, 6, 8, 9).
-# No group comparison of feature values here; that waits for 09.
-
-from __future__ import annotations
+# injection QC, the run order test, the feature filters, the antiretroviral control and the PCA (prereg 5, 6, 8, 9)
+# nothing here compares the groups' feature values, that waits for stage 09
 
 import argparse
 import os
@@ -13,10 +11,10 @@ import pandas as pd
 from scipy import stats
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_sample_tables import read_isa  # noqa: E402
-from mc_common import MODES  # noqa: E402
+from build_sample_tables import read_isa
+from mc_common import MODES
 
-# Broadhurst 2018 thresholds, as pre-registered
+# the Broadhurst 2018 thresholds, as pre-registered
 DETECT_GROUP = 0.5
 DETECT_QC = 0.7
 RSD_MAX = 0.30
@@ -24,8 +22,9 @@ RSD_SENSITIVITY = 0.20
 DRATIO_MAX = 0.50
 
 
-def injection_verdicts(res: str, tag: str) -> pd.DataFrame:
-    # within the mode; "median / 3" is MassCube's own bad-injection test, borrowed for the other two
+def injection_verdicts(res, tag):
+    # judged within the mode; "below a third of the median" is MassCube's own bad-injection test,
+    # and we use the same cut for the feature count and the summed height
     m = pd.read_csv(os.path.join(res, f"{tag}_injection_metrics.tsv"), sep="\t")
     m["mode"] = MODES[tag]
     third = lambda c: m[c] < m[c].median() / 3
@@ -34,7 +33,7 @@ def injection_verdicts(res: str, tag: str) -> pd.DataFrame:
     m["low_summed_height"] = third("summed_height")
     m["truncated_run"] = m["last_scan_min"] < 0.9 * m["last_scan_min"].median()
     is_rate = m["is_detected"].astype(bool).mean()
-    # if the standard itself turns up in < 90% of files, missing it says nothing about the injection
+    # if the standard itself is found in fewer than 90% of files, missing it says nothing about the injection
     m["internal_standard_used"] = is_rate >= 0.9
     m["internal_standard_missing"] = (~m["is_detected"].astype(bool)) & m["internal_standard_used"]
     crit = ["masscube_check", "low_feature_count", "low_summed_height", "truncated_run", "internal_standard_missing"]
@@ -43,20 +42,19 @@ def injection_verdicts(res: str, tag: str) -> pd.DataFrame:
     return m
 
 
-def rsd(x: np.ndarray) -> float:
+def rsd(x):
     x = x[np.isfinite(x)]
     return float(np.std(x, ddof=1) / np.mean(x)) if len(x) > 2 and np.mean(x) > 0 else np.nan
 
 
-def log2_na(a: np.ndarray) -> np.ndarray:
+def log2_na(a):
     a = a.astype(float)
     a[a <= 0] = np.nan
     return np.log2(a)
 
 
-def filter_mode(res: str, tag: str, samples: pd.DataFrame, qcs: list[str], height: pd.DataFrame,
-                detected: pd.DataFrame, rsd_max: float) -> tuple[pd.DataFrame, pd.DataFrame]:
-    # prereg 8.1 to 8.4, in that order; the log keeps the reason for each step
+def filter_mode(res, tag, samples, qcs, height, detected, rsd_max):
+    # prereg 8.1 to 8.4, in that order, and the log keeps the reason for each step
     hc = list(samples.loc[samples["group"] == "HC", "sample_name"])
     plwh = list(samples.loc[samples["group"] == "PLWH", "sample_name"])
     study = hc + plwh
@@ -83,7 +81,7 @@ def filter_mode(res: str, tag: str, samples: pd.DataFrame, qcs: list[str], heigh
          "technical variance too close to the total variance to carry biological information"),
     ]
     if not qcs or len(qcs) <= 2:
-        steps = steps[:1]  # no QCs: RSD, D-ratio and QC detection are dropped (section 7)
+        steps = steps[:1]  # with no QCs, the RSD, D-ratio and QC detection steps are dropped (section 7)
     keep = pd.Series(True, index=q.index)
     log = []
     for name, ok, crit, why in steps:
@@ -97,8 +95,8 @@ def filter_mode(res: str, tag: str, samples: pd.DataFrame, qcs: list[str], heigh
     return q, pd.DataFrame(log)
 
 
-def representatives(ann: pd.DataFrame, q: pd.DataFrame, height: pd.DataFrame, study: list[str]) -> pd.DataFrame:
-    # one per MassCube group, the tallest by median height; ungrouped features stand alone
+def representatives(ann, q, height, study):
+    # one feature per MassCube group, the tallest by median height; features without a group stand alone
     a = ann.merge(q[["feature_ID", "passes"]], on="feature_ID")
     a = a[a["passes"] & ~a["is_isotope"].astype(bool) & ~a["is_in_source_fragment"].astype(bool)].copy()
     med = height.set_index("feature_ID")[study].replace(0, np.nan).median(axis=1)
@@ -108,27 +106,29 @@ def representatives(ann: pd.DataFrame, q: pd.DataFrame, height: pd.DataFrame, st
     return rep.drop(columns=["group_key"])
 
 
-def matrix(height: pd.DataFrame, feats: pd.Series, cols: list[str]) -> pd.DataFrame:
+def matrix(height, feats, cols):
     h = height.set_index("feature_ID").loc[feats, cols]
     m = pd.DataFrame(log2_na(h.to_numpy()), index=h.index, columns=cols)
     return m.reset_index()
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     a = ap.parse_args()
     root = a.root
     res = os.path.join(root, "results")
     drugs = pd.read_csv(os.path.join(root, "config", "antiretrovirals.tsv"), sep="\t")
-    # build_drug_list.py writes NA when PubChem fails; read as "nan" it would match every feature with no InChIKey
+    # build_drug_list.py writes NA when PubChem fails, and read as "nan" it would match every feature without an InChIKey
     drug_first = {k.split("-")[0]: d for k, d in zip(drugs["inchikey"], drugs["drug"]) if isinstance(k, str) and k != "NA"}
 
+    ################## failed injections ##################
     inj = pd.concat([injection_verdicts(res, t) for t in MODES])
     inj.to_csv(os.path.join(res, "injection_qc.tsv"), sep="\t", index=False)
 
     order_tests, control = [], []
     for tag, mode in MODES.items():
+        ################## run order against group ##################
         order = pd.read_csv(os.path.join(res, f"{tag}_run_order.tsv"), sep="\t")
         verdict = inj[inj["mode"] == mode].set_index("sample_name")
         order["excluded"] = order["sample_name"].map(verdict["excluded"]).fillna(False).astype(bool)
@@ -143,18 +143,20 @@ def main() -> None:
 
         height = pd.read_csv(os.path.join(res, f"{tag}_height_normalised.tsv.gz"), sep="\t")
         if (height.drop(columns="feature_ID").to_numpy() < 0).any():
-            # a NaN PQN factor cast to int64, as the first run of 07 wrote; the filters would pass nothing
+            # a NaN PQN factor cast to int64, as the first run of stage 07 wrote, and the filters would then pass nothing
             sys.exit(f"{tag}_height_normalised.tsv.gz has negative heights; run annotate.py --tables-only first")
         detected = pd.read_csv(os.path.join(res, f"{tag}_detected.tsv.gz"), sep="\t")
         ann = pd.read_csv(os.path.join(res, f"{tag}_annotation.tsv.gz"), sep="\t")
         usable_qc = list(order.loc[order["is_qc"].astype(bool) & ~order["conditioning_qc"].astype(bool), "sample_name"])
         inc = study[~study["excluded"]]
 
+        ################## feature filters ##################
         q, log = filter_mode(res, tag, inc, usable_qc, height, detected, RSD_MAX)
         log.to_csv(os.path.join(res, f"{tag}_filter_log.tsv"), sep="\t", index=False)
         q20, _ = filter_mode(res, tag, inc, usable_qc, height, detected, RSD_SENSITIVITY)
         q["passes_rsd20"] = q20["passes"].to_numpy()
-        # drug-derived = main-database hit on an antiretroviral, or a GNPS drug match (then with that match's level)
+        # a feature is drug-derived if its main database hit is an antiretroviral,
+        # or if it matched the GNPS drug spectra (it then takes that match's level)
         hits = pd.read_csv(os.path.join(res, f"{tag}_drug_hits.tsv"), sep="\t").set_index("feature_ID")
         drug_by_db = ann["InChIKey"].astype(str).str.split("-").str[0].map(drug_first)
         by_lib = ann["feature_ID"].map(hits["drug"]) if len(hits) else pd.Series(np.nan, index=ann.index)
@@ -164,6 +166,7 @@ def main() -> None:
         q = q.merge(ann[["feature_ID", "level", "drug", "drug_level"]], on="feature_ID", how="left")
         q.to_csv(os.path.join(res, f"{tag}_feature_qc.tsv.gz"), sep="\t", index=False)
 
+        ################## representatives and the matrices stage 09 reads ##################
         all_study = list(study["sample_name"])
         inc_study = list(inc["sample_name"])
         rep = representatives(ann, q, height, inc_study)
@@ -183,8 +186,9 @@ def main() -> None:
         for name, (tab, r, cols) in variants.items():
             matrix(tab, r["feature_ID"], cols).to_csv(os.path.join(res, f"{tag}_matrix_{name}.tsv.gz"), sep="\t", index=False)
 
-        # Positive control, before gap filling. For positive mode the counts under the rejected
-        # Sample Name link go alongside: if the drugs land in HC that way, the link really was wrong.
+        ################## antiretroviral positive control ##################
+        # counted before gap filling; for positive mode we also count under the Sample Name link that we did not use,
+        # because if the drugs landed in HC that way, the link really was wrong
         det = detected.set_index("feature_ID")
         drug_feats = ann[ann["drug"].notna() & (ann["drug_level"] <= 3)]
         for drug, g in drug_feats.groupby("drug"):
@@ -206,7 +210,8 @@ def main() -> None:
                 control[-1]["plwh_detected_sample_name_link"] = int(sum(hit[c] for c in cols if grp(c) == "PLWH"))
                 control[-1]["hc_detected_sample_name_link"] = int(sum(hit[c] for c in cols if grp(c) == "HC"))
 
-        # PCA with the QCs, complete features only (no imputation for a picture)
+        ################## PCA with the QCs ##################
+        # complete features only, since we do not impute for a picture
         cols = usable_qc + inc_study
         x = log2_na(height.set_index("feature_ID").loc[rep["feature_ID"], cols].to_numpy()).T
         x = x[:, np.all(np.isfinite(x), axis=0)]
@@ -227,7 +232,7 @@ def main() -> None:
 
     pd.DataFrame(order_tests).to_csv(os.path.join(res, "run_order_test.tsv"), sep="\t", index=False)
     c = pd.DataFrame(control)
-    # every drug in every mode: keeping only each drug's mode with the most PLWH could miss a pass in the other one
+    # every drug in every mode, because keeping only each drug's mode with the most PLWH could miss a pass in the other one
     passes = bool(len(c) and ((c["best_level"] == 2) & (c["plwh_detected"] >= 0.5 * c["plwh_n"]) & (c["hc_detected"] <= 1)).any())
     c.to_csv(os.path.join(res, "antiretroviral_control.tsv"), sep="\t", index=False)
     pd.DataFrame([{"control_passes": passes, "rule": "a level 2 antiretroviral detected in at least 50% of PLWH and at most one HC"}]).to_csv(

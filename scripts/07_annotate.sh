@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# MS/MS annotation of both modes, then normalised tables. The 3.3 GB database
-# only comes down after both modes' caches are gone (prereg section 14).
+# annotates both ion modes against the MS/MS libraries and writes the normalised tables
+# the 3.3 GB database is only downloaded after both modes' scan caches are deleted (prereg section 14)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,6 +19,7 @@ STAGE="07_annotate"
 stage_skip_if_done "$STAGE" "$FORCE"
 stage_start "$STAGE"
 
+# this took 7.3 h on our laptop and about 6 GB of memory at its peak
 run_python_measured "$STAGE" "$(native_path "$ROOT/scripts/lib/annotate.py")" --root "$(native_path "$ROOT")"
 
 stage_finish "$STAGE" "$MEASURED_RSS" "$(awk -F'\t' 'NR == 2 {printf "%s spectra, loaded in %s s, +%s MB", $2, $3, $6}' "$ROOT/results/database_load.tsv")"

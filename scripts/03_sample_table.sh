@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MassCube sample tables for both modes from the deposited ISA-Tab.
+# makes the MassCube sample tables for both ion modes from the deposited ISA-Tab
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

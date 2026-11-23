@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-## PERMANOVA PLWH vs HC per mode (exploratory, prereg section 12)
+## PERMANOVA for PLWH against HC in each mode (exploratory, prereg section 12)
 
 suppressPackageStartupMessages({
     library("data.table")
@@ -17,7 +17,7 @@ for (tg in names(modes)) {
     s <- fread(file.path(res_dir, sprintf("%s_samples.tsv", tg)))[excluded == FALSE]
     d <- fread(file.path(res_dir, sprintf("%s_matrix_primary.tsv.gz", tg)))
     m <- t(as.matrix(d[, s$sample_name, with = FALSE]))
-    ## dist() needs complete data: half minimum here, and only here
+    ## dist() needs complete data, so half the minimum fills the gaps here, and only here
     m <- apply(m, 2, function(x) { x[is.na(x)] <- min(x, na.rm = TRUE) - 1; x })
     m <- m[, apply(m, 2, sd) > 0, drop = FALSE]
     set.seed(20261109)

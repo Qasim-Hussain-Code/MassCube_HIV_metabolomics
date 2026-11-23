@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-## limma PLWH vs HC, the sensitivity analyses, INR vs IR and power (prereg sections 10, 11, 12)
+## limma for PLWH against HC, the sensitivity analyses, INR against IR and power (prereg sections 10, 11, 12)
 
 suppressPackageStartupMessages({
     library("data.table")
@@ -25,7 +25,7 @@ read_matrix <- function(tag, variant) {
     m
 }
 
-## >= 3 values in each group, and the same rule for every sensitivity analysis
+## at least 3 values in each group, and the same rule for every sensitivity analysis
 testable <- function(m, g) {
     ok <- rowSums(!is.na(m[, g == "HC", drop = FALSE])) >= min_per_group &
         rowSums(!is.na(m[, g == "PLWH", drop = FALSE])) >= min_per_group
@@ -51,13 +51,13 @@ per_feature_test <- function(m, g, fun) {
     data.table(feature_ID = as.integer(rownames(m)), logFC = lfc, p = p, q = p.adjust(p, "BH"))
 }
 
-## half the minimum is min - 1 on log2
+## half the minimum is the minimum minus 1 on the log2 scale
 half_min <- function(m) {
     t(apply(m, 1, function(x) { x[is.na(x)] <- min(x, na.rm = TRUE) - 1; x }))
 }
 
-## Exact t power, integrated over the chi-square of the variance. statsmodels
-## came out non-monotone in alpha and scipy's nct gave NaN at these sizes.
+## exact power of the t-test, integrated over the chi-square distribution of the variance
+## (statsmodels gave answers that did not change steadily with alpha, and scipy's nct gave NaN at these sizes)
 power_t <- function(d, n1, n2, alpha) {
     df <- n1 + n2 - 2; k <- sqrt(n1 * n2 / (n1 + n2)); tc <- qt(1 - alpha / 2, df)
     integrate(function(v) (pnorm(tc * sqrt(v / df) - d * k, lower.tail = FALSE) + pnorm(-tc * sqrt(v / df) - d * k)) * dchisq(v, df),
@@ -79,6 +79,7 @@ for (tag in names(modes)) {
     g <- incl$group[match(colnames(primary_m), incl$sample_name)]
     m <- testable(primary_m, g)
 
+    ## primary test
     prim <- limma_fit(m, g)
     prim[, `:=`(n_hc = rowSums(!is.na(m[, g == "HC", drop = FALSE])), n_plwh = rowSums(!is.na(m[, g == "PLWH", drop = FALSE])))]
     out <- merge(prim, ann[, .(feature_ID, group_ID, `m/z`, RT, adduct, level, annotation, InChIKey, formula,
@@ -90,6 +91,7 @@ for (tag in names(modes)) {
                                                lower_in_plwh = prim[q < 0.05 & logFC < 0, .N],
                                                n_reference = sum(g == "HC"), n_comparison = sum(g == "PLWH"))
 
+    ## sensitivity analyses
     sens <- list()
     sens[["welch"]] <- per_feature_test(m, g, function(a, b) t.test(a, b, var.equal = FALSE))
     sens[["wilcoxon"]] <- per_feature_test(m, g, function(a, b) wilcox.test(a, b, exact = FALSE))
@@ -119,10 +121,10 @@ for (tag in names(modes)) {
                                                    n_reference = NA_integer_, n_comparison = NA_integer_)
     }
 
-    ## INR vs IR, exploratory
+    ## INR against IR, exploratory
     sub <- incl[group == "PLWH"]
     ms <- primary_m[, sub$sample_name, drop = FALSE]
-    gs <- ifelse(sub$subgroup == "INR", "PLWH", "HC")  # testable() reads the two labels; INR plays PLWH, IR plays HC
+    gs <- ifelse(sub$subgroup == "INR", "PLWH", "HC")  # testable() looks for these two labels, so INR stands in for PLWH and IR for HC
     ms <- testable(ms, gs)
     inr <- limma_fit(ms, ifelse(gs == "PLWH", "INR", "IR"), ref = "IR")
     fwrite(inr[order(p)], file.path(res_dir, sprintf("%s_limma_inr_ir.tsv.gz", tag)), sep = "\t")
@@ -130,6 +132,7 @@ for (tag in names(modes)) {
                                                called = inr[q < 0.05, .N], higher_in_plwh = NA_integer_, lower_in_plwh = NA_integer_,
                                                n_reference = sum(sub$subgroup == "IR"), n_comparison = sum(sub$subgroup == "INR"))
 
+    ## power, with the number of features tested for the Bonferroni alpha
     n1 <- sum(g == "PLWH"); n2 <- sum(g == "HC")
     power_rows[[length(power_rows) + 1]] <- data.table(
         mode = modes[[tag]], n_plwh = n1, n_hc = n2, features_tested = nrow(prim),

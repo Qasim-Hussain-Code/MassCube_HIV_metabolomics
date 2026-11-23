@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# measure.py --label X --log logs/measure.tsv -- cmd ...: elapsed time and peak RSS, since GNU time has no Windows build
-
-from __future__ import annotations
+# runs a command and logs its time and peak memory, because GNU time does not exist on Windows
+# usage: measure.py --label X --log logs/measure.tsv -- cmd ...
 
 import argparse
 import datetime
@@ -13,7 +12,7 @@ import time
 import psutil
 
 
-def tree_rss(proc: psutil.Process) -> int:
+def tree_rss(proc):
     try:
         members = [proc] + proc.children(recursive=True)
     except psutil.NoSuchProcess:
@@ -27,8 +26,8 @@ def tree_rss(proc: psutil.Process) -> int:
     return total
 
 
-def own_peak_bytes(child: subprocess.Popen) -> int:
-    # Exact, unlike the sampling, which missed a 0.6 s run entirely (it read 2 MB).
+def own_peak_bytes(child):
+    # the exact peak, which the sampling below can miss (it read 2 MB for one run of 0.6 s)
     if os.name == "nt":
         import ctypes
         from ctypes import wintypes
@@ -42,7 +41,7 @@ def own_peak_bytes(child: subprocess.Popen) -> int:
 
         c = Counters()
         c.cb = ctypes.sizeof(c)
-        # The Popen object still holds the exited process's handle.
+        # the Popen object still holds the handle of the process after it exits
         ok = ctypes.WinDLL("psapi").GetProcessMemoryInfo(wintypes.HANDLE(int(child._handle)), ctypes.byref(c), c.cb)
         return int(c.PeakWorkingSetSize) if ok else 0
     import resource
@@ -50,7 +49,7 @@ def own_peak_bytes(child: subprocess.Popen) -> int:
     return kb if sys.platform == "darwin" else kb * 1024  # macOS reports bytes, Linux kilobytes
 
 
-def main() -> int:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--label", required=True)
     ap.add_argument("--log", required=True)
@@ -62,7 +61,7 @@ def main() -> int:
     t0 = time.monotonic()
     child = subprocess.Popen(cmd)
     ps = psutil.Process(child.pid)
-    # The tree too: MassCube's loky workers aren't in the child's own peak.
+    # we sample the whole process tree too, because MassCube's worker processes are not in the child's own peak
     peak_tree = 0
     while child.poll() is None:
         peak_tree = max(peak_tree, tree_rss(ps))

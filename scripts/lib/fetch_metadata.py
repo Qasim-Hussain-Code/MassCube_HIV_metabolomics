@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# MTBLS9264 metadata from the EBI FTP tree, checked against HASHES/; raw files are only sized (HEAD), not fetched.
-
-from __future__ import annotations
+# gets the MTBLS9264 metadata from the EBI FTP and checks it against HASHES/; the raw files are only sized, not downloaded
 
 import argparse
 import concurrent.futures as cf
@@ -14,25 +12,25 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fetch import download, file_hash, remote_size  # noqa: E402
+from fetch import download, file_hash, remote_size
 
 STUDY = "MTBLS9264"
 BASE = f"https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/{STUDY}"
 WS = f"https://www.ebi.ac.uk/metabolights/ws/studies/public/study/{STUDY}"
 
 
-def read_isa_table(path: str) -> list[dict]:
+def read_isa_table(path):
     with open(path, encoding="utf-8", newline="") as fh:
         rows = list(csv.reader(fh, delimiter="\t"))
     header = rows[0]
-    # ISA headers repeat (several "Term Source REF" columns); keep the first of each name.
+    # ISA headers repeat (there are several "Term Source REF" columns), so keep the first of each name
     keep = {}
     for i, h in enumerate(header):
         keep.setdefault(h, i)
     return [{h: (r[i] if i < len(r) else "") for h, i in keep.items()} for r in rows[1:] if any(r)]
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     a = ap.parse_args()
@@ -42,6 +40,7 @@ def main() -> None:
     os.makedirs(res, exist_ok=True)
     now = datetime.datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M:%S%z")
 
+    ################## checksum lists and metadata files ##################
     for f in ("metadata_sha256.json", "data_sha256.json"):
         download(f"{BASE}/HASHES/{f}", os.path.join(meta, f))
     published_meta = json.load(open(os.path.join(meta, "metadata_sha256.json"), encoding="utf-8"))
@@ -52,6 +51,7 @@ def main() -> None:
         r = download(f"{BASE}/{name}", os.path.join(meta, name), sha256=sha)
         meta_rows.append({"file": name, "size_bytes": r["size"], "sha256": sha, "checked_against": "HASHES/metadata_sha256.json", "retrieved": now})
 
+    # the study record from the web service has no published checksum, so we keep our own
     study_json = os.path.join(meta, "study.json")
     with urllib.request.urlopen(WS, timeout=300) as r, open(study_json, "wb") as out:
         out.write(r.read())
@@ -59,7 +59,8 @@ def main() -> None:
     meta_rows.append({"file": "study.json (MetaboLights web service)", "size_bytes": os.path.getsize(study_json),
                       "sha256": file_hash(study_json), "checked_against": "none published", "retrieved": now})
 
-    # ion mode from the assay tables, not from the n prefix in the file names
+    ################## raw files: ion mode and size ##################
+    # the ion mode comes from the assay tables, not from the n in front of the negative file names
     mode_of = {}
     for name in published_meta:
         if not name.startswith("a_"):
@@ -78,7 +79,7 @@ def main() -> None:
         index = r.read().decode("utf-8", "replace")
     listed = sorted(set(re.findall(r'href="([^"/?]+\.raw)"', index, flags=re.I)))
 
-    def size_of(name: str):
+    def size_of(name):
         return name, *remote_size(f"{BASE}/FILES/{name}")
 
     with cf.ThreadPoolExecutor(max_workers=8) as pool:
@@ -94,6 +95,7 @@ def main() -> None:
     hashed_not_listed = sorted(k for k in published_data if k.startswith("FILES/") and k[6:] not in sizes)
     in_isa_not_listed = sorted(k for k in mode_of if k.replace("FILES/", "") not in sizes)
 
+    ################## write the tables ##################
     def write(path, recs):
         with open(path, "w", encoding="utf-8", newline="\n") as fh:
             w = csv.DictWriter(fh, fieldnames=list(recs[0]), delimiter="\t", lineterminator="\n")

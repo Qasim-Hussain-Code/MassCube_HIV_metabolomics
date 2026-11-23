@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# Every README DOI through Crossref, its PMID through Europe PMC -> results/doi_check.tsv
-
-from __future__ import annotations
+# looks up every DOI in the README in Crossref and its PMID in Europe PMC, and writes results/doi_check.tsv
 
 import argparse
 import datetime
@@ -14,7 +12,7 @@ import urllib.parse
 import urllib.request
 
 
-def get_json(url: str, tries: int = 4):
+def get_json(url, tries=4):
     last = None
     for i in range(tries):
         try:
@@ -30,15 +28,15 @@ def get_json(url: str, tries: int = 4):
     raise RuntimeError(f"{url}: {last}")
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     a = ap.parse_args()
     text = open(os.path.join(a.root, "README.md"), encoding="utf-8").read()
-    # README writes them as "DOI 10.xxxx/..."
+    # the README writes them as "DOI 10.xxxx/..."
     dois = sorted(set(d.rstrip(".,;)") for d in re.findall(r"\b[Dd][Oo][Ii] (10\.\d{4,9}/\S+)", text)))
     if not dois:
-        # the table is opened for writing below, so stop before that empties it
+        # stop here, because the table is opened for writing below and would be emptied
         raise SystemExit("README.md cites no DOI; results/doi_check.tsv left as it was")
     today = datetime.date.today().isoformat()
     rows = []

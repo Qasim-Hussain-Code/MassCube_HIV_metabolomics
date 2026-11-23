@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pilot m/z rule and projection for one mode (prereg sections 7 and 15).
+# applies the pilot m/z rule and projects time and disk for one ion mode (prereg sections 7 and 15)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,7 +27,8 @@ run_python_measured "$STAGE" "$RULES" --root "$(native_path "$ROOT")" --mode "$M
 rc=$?
 set -e
 if [[ $rc -eq 10 ]]; then
-    # widened: redo the pilot from the raw files it kept, no new download
+    # exit code 10 means the tolerance was widened, so we process the pilot again
+    # from the raw files we kept (no new download)
     echo "$STAGE: tolerance widened; processing the pilot again from its kept raw files"
     any_python "$RULES" --root "$(native_path "$ROOT")" --mode "$MODE" --reset-pilot
     bash "$ROOT/scripts/04_process_mode.sh" --mode "$MODE" --pilot --force
@@ -36,5 +37,6 @@ elif [[ $rc -ne 0 ]]; then
     exit "$rc"
 fi
 
-# every decision row, by column name: a widened mode has two, and the last column is now the time
+# a widened mode has two decision rows, so we print them all
+# (the column is found by name, since the last column is now the time)
 stage_finish "$STAGE" "$MEASURED_RSS" "$(awk -F'\t' 'NR == 1 {for (i = 1; i <= NF; i++) if ($i == "decision") c = i; next} {d = d (d == "" ? "" : "; ") $c} END {print d}' "$ROOT/results/${MODE}_mz_rule.tsv")"

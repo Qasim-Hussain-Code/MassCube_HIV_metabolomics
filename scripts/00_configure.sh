@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Writes project.conf (threads, RAM, disk budget) for this machine; every later stage sources it.
+# writes project.conf with the threads, RAM and disk budget of this machine, which every later stage reads
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,7 +34,7 @@ detect_threads() {
 }
 
 detect_ram_gb() {
-    # Git Bash has no /proc/meminfo, so Windows is asked directly.
+    # Git Bash has no /proc/meminfo, so we ask Windows
     if [[ -r /proc/meminfo ]]; then
         awk '/MemTotal/ {printf "%d", $2 / 1024 / 1024 + 0.5}' /proc/meminfo
     elif command -v powershell.exe >/dev/null 2>&1; then
@@ -63,8 +63,8 @@ if (( DISK_GB > DET_DISK )); then
     exit 1
 fi
 
-# 2 GB below installed RAM (14 on this 16 GB machine); installed isn't free.
-# --disk covers env/ and caches too, and stages stop 0.5 GB short of it.
+# plan memory 2 GB below the installed RAM (14 GB on our 16 GB laptop), because installed is not free
+# --disk includes env/ and the caches, and the stages stop 0.5 GB before they reach it
 PLAN_RAM_GB="$(awk -v r="$RAM_GB" 'BEGIN {v = r - 2; if (v < 2) v = 2; printf "%d", v}')"
 DISK_CEILING_GB="$(awk -v d="$DISK_GB" 'BEGIN {printf "%.1f", d - 0.5}')"
 

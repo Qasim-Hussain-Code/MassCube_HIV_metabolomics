@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-# One raw file at a time: download, verify, convert, check, MassCube, delete raw and mzML.
-# MassCube's workflow wants a whole mode's mzML on disk at once; 115 of them don't fit in 10 GB.
-
-from __future__ import annotations
+# one raw file at a time: download, check the checksum, convert to mzML, check the mzML, run MassCube, delete
+# MassCube's own workflow wants all mzML files of a mode on disk together, and 115 of them do not fit in 10 GB
 
 import argparse
 import copy
@@ -20,9 +18,9 @@ import time
 import psutil
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from disk_usage import tree_bytes  # noqa: E402
-from fetch import download, file_hash  # noqa: E402
-from mc_common import MODES, mode_params, native, read_conf  # noqa: E402
+from disk_usage import tree_bytes
+from fetch import download, file_hash
+from mc_common import MODES, mode_params, native, read_conf
 
 BASE = "https://ftp.ebi.ac.uk/pub/databases/metabolights/studies/public/MTBLS9264/FILES"
 MANIFEST_FIELDS = [
@@ -36,7 +34,7 @@ MANIFEST_FIELDS = [
 ]
 
 
-def check_space(root: str, conf: dict, incoming: int) -> None:
+def check_space(root, conf, incoming):
     used = tree_bytes(root)
     free = shutil.disk_usage(root).free
     ceiling = float(conf["DISK_CEILING_GB"]) * 1024**3
@@ -49,13 +47,14 @@ def check_space(root: str, conf: dict, incoming: int) -> None:
                  f"{incoming / 1024**3:.2f} GB, leaving less than {conf['FREE_FLOOR_GB']} GB; stopping")
 
 
-def inspect_mzml(path: str) -> dict:
-    # TRFP writes one element per line, so this never has to decode a binary array
+def inspect_mzml(path):
+    # ThermoRawFileParser writes one element per line, so we never need to decode a binary array
     out = {"ms1": 0, "ms2": 0, "centroid": 0, "profile": 0, "pos": 0, "neg": 0,
            "first": None, "last": None, "start": None, "spectra": 0}
-    # once per spectrum, inside <spectrum> only: header groups and chromatograms carry the same cvParams
+    # count each term once per spectrum and only inside <spectrum>,
+    # because the header and the chromatograms carry the same terms
     inside = False
-    seen: set[str] = set()
+    seen = set()
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             if "<binary>" in line:
@@ -90,9 +89,10 @@ def inspect_mzml(path: str) -> dict:
     return out
 
 
-def parse_start(stamp: str) -> datetime.datetime:
-    # TRFP: 2022-10-13T20:05:39.4620643Z. %f stops at six digits, which is why MassCube's
-    # get_start_time gives None and its workflow would quietly order by the sample table.
+def parse_start(stamp):
+    # ThermoRawFileParser writes times like 2022-10-13T20:05:39.4620643Z, with seven digits after the second
+    # Python's %f stops at six, which is why MassCube's get_start_time returns None for these files
+    # and its workflow would then quietly order the files by the sample table instead
     m = re.fullmatch(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?", stamp)
     if not m:
         raise ValueError(f"unreadable startTimeStamp {stamp!r}")
@@ -106,8 +106,8 @@ def parse_start(stamp: str) -> datetime.datetime:
     return t.replace(tzinfo=offset)
 
 
-# TRFP 1.4.5 metadata JSON term -> manifest column.
-# mass_resolution reads 0.5 on these files; it isn't resolving power, so nothing is read into it.
+# terms in the ThermoRawFileParser 1.4.5 metadata JSON, and the manifest column each one goes to
+# mass_resolution reads 0.5 on these files, which is not the resolving power, so we leave that column empty
 TRFP_TERMS = {
     "MS:1000494": "instrument_model",
     "MS:1000529": "instrument_serial",
@@ -119,8 +119,8 @@ TRFP_TERMS = {
 }
 
 
-def trfp_metadata(path: str) -> dict:
-    # keys lower-cased: the JSON's capitalisation isn't documented anywhere
+def trfp_metadata(path):
+    # the capitalisation of the JSON keys is not documented anywhere, so we lower-case them
     with open(path, encoding="utf-8") as fh:
         meta = json.load(fh)
     out = {col: "" for col in TRFP_TERMS.values()}
@@ -135,8 +135,8 @@ def trfp_metadata(path: str) -> dict:
     return out
 
 
-def pilot_files(table: list[dict], seed: int) -> list[str]:
-    # prereg section 15: first and last QC, then 2 HC, 1 INR, 1 IR drawn with the seed
+def pilot_files(table, seed):
+    # prereg section 15: the first and the last QC, then 2 HC, 1 INR and 1 IR drawn with the seed
     qcs = sorted((r for r in table if r["is_qc"] == "yes"), key=lambda r: int(re.sub(r"\D", "", r["sample_name"])))
     rng = random.Random(seed)
     pick = [qcs[0]["sample_name"], qcs[-1]["sample_name"]]
@@ -146,7 +146,7 @@ def pilot_files(table: list[dict], seed: int) -> list[str]:
     return pick
 
 
-def main() -> None:
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--mode", required=True, choices=sorted(MODES))
@@ -204,17 +204,19 @@ def main() -> None:
             break
         entry = listing[name]
         size = int(entry["size_bytes"])
-        # raw + mzML (QC1: 154 MB from 335) + MassCube's outputs, with room to spare
+        # room for the raw file, the mzML (QC1: 154 MB from 335) and MassCube's outputs, with some to spare
         check_space(root, conf, size * 4)
 
+        ################## download and check the checksum ##################
         raw = os.path.join(raw_dir, raw_name)
         t0 = time.monotonic()
         got = download(f"{BASE}/{raw_name}", raw, size=size, sha256=entry["sha256_published"], connections=a.connections)
         t_download = time.monotonic() - t0
-        # left over from an interrupted run: only re-hashed, so its time is no download time (NA below)
+        # a raw file left over from an interrupted run is only checked again, so its time is not a download time (NA below)
         verb = "already present" if got.get("resumed") else f"downloaded in {t_download:.0f} s"
         print(f"{name}: {size / 1024**2:.0f} MB {verb}, sha256 verified")
 
+        ################## convert to mzML ##################
         t0 = time.monotonic()
         cmd = [trfp, "-i", raw, "-o", mzml_dir, "-f", "1", "-m", "0", "-z", "-l", "3"]
         res = subprocess.run(cmd, capture_output=True, text=True)
@@ -228,6 +230,7 @@ def main() -> None:
         acq = trfp_metadata(meta_json)
         shutil.move(meta_json, os.path.join(meta_dir, name + "-metadata.json"))
 
+        ################## check the mzML ##################
         info = inspect_mzml(mzml)
         ms_type, mc_mode, mc_centroid, _ = find_raw_data_info(mzml)
         mc_start = get_start_time(mzml)
@@ -255,22 +258,24 @@ def main() -> None:
         if problems:
             sys.exit(f"{name}: mzML check failed: " + "; ".join(problems))
 
+        ################## MassCube ##################
         t0 = time.monotonic()
         process_single_file(mzml, copy.deepcopy(params), return_data=False)
         t_masscube = time.monotonic() - t0
-        # on failure it prints and returns None, so check for the files instead
+        # when it fails, process_single_file prints and returns None, so we look for its files instead
         if not (os.path.exists(txt) and os.path.exists(mzpkl)):
             sys.exit(f"{name}: MassCube single-file processing left no output (see the console log)")
         with open(txt, encoding="utf-8") as fh:
             n_features = sum(1 for _ in fh) - 1
 
+        ################## manifest row, then delete the raw file and the mzML ##################
         row = {
             "file": raw_name, "mode": mode, "subgroup": sub_of[name], "raw_bytes": got["size"], "raw_sha256": entry["sha256_published"],
             "mzml_bytes": os.path.getsize(mzml), "mzml_sha256": file_hash(mzml),
             "ms1_scans": info["ms1"], "ms2_scans": info["ms2"], "all_centroid": "yes", "polarity": mode,
             **acq,
             "run_start": run_start.isoformat(), "first_scan_min": f"{info['first']:.4f}", "last_scan_min": f"{info['last']:.4f}",
-            # what MassCube itself makes of the header, kept as evidence for deviation 1
+            # what MassCube itself reads from the header, kept to back deviation 1
             "masscube_ms_type": ms_type, "masscube_ion_mode": mc_mode, "masscube_start_time": mc_start.isoformat() if mc_start else "None",
             "features": n_features, "single_file_bytes": os.path.getsize(txt), "mzpkl_bytes": os.path.getsize(mzpkl),
             "download_s": "NA" if got.get("resumed") else f"{t_download:.0f}", "convert_s": f"{t_convert:.0f}", "masscube_s": f"{t_masscube:.0f}",
@@ -278,8 +283,8 @@ def main() -> None:
             "peak_rss_so_far_mb": f"{getattr(me.memory_info(), 'peak_wset', me.memory_info().rss) / 1024**2:.0f}",
             "project_bytes_after": "", "processed": datetime.datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M:%S%z"),
         }
-        # what stays is the feature table, the .mzpkl that gap filling reads later, and the manifest row.
-        # Pilot raw files wait for the m/z rule (prereg section 7) in case the pilot has to be redone.
+        # what stays is the feature table, the .mzpkl that gap filling reads later, and the manifest row
+        # the pilot keeps its raw files until the m/z rule is applied (prereg section 7), in case it has to run again
         if not a.pilot:
             os.remove(raw)
         os.remove(mzml)
@@ -292,7 +297,7 @@ def main() -> None:
               f"convert {t_convert:.0f} s, MassCube {t_masscube:.0f} s")
 
     if a.pilot:
-        # from the manifest, so a resumed pilot still lists all six
+        # from the manifest, so that a pilot that was resumed still lists all six files
         with open(manifest, encoding="utf-8") as fh:
             rows = {r["file"]: r for r in csv.DictReader(fh, delimiter="\t") if r["mode"] == mode}
         pilot = [rows[n + ".raw"] for n in names if n + ".raw" in rows]

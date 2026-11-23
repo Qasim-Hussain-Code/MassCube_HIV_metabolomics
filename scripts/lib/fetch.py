@@ -1,8 +1,7 @@
-# Resumable range downloads. EBI gave 3 to 16 KB/s per connection from here, so files go
-# over several connections, each range in its own .partN, and nothing is kept that fails its checksum.
-# stdlib only: 02 runs before env/ exists.
-
-from __future__ import annotations
+# downloads that can be resumed, in byte ranges over several connections
+# EBI gave us only 3 to 16 KB/s per connection, so each range goes to its own .partN file,
+# and a file that fails its checksum is deleted, never kept
+# standard library only, because stage 02 runs before env/ exists
 
 import concurrent.futures as cf
 import hashlib
@@ -16,11 +15,11 @@ class DownloadError(RuntimeError):
     pass
 
 
-def _request(url: str, method: str = "GET", headers: dict | None = None):
+def _request(url, method="GET", headers=None):
     return urllib.request.urlopen(urllib.request.Request(url, method=method, headers=headers or {}), timeout=180)
 
 
-def remote_size(url: str, tries: int = 6) -> tuple[int, str]:
+def remote_size(url, tries=6):
     last = None
     for i in range(tries):
         try:
@@ -32,8 +31,8 @@ def remote_size(url: str, tries: int = 6) -> tuple[int, str]:
     raise DownloadError(f"HEAD {url} failed after {tries} tries: {last}")
 
 
-def _fetch_range(url: str, part: str, start: int, end: int, tries: int) -> None:
-    # end is inclusive, as in the HTTP Range header
+def _fetch_range(url, part, start, end, tries):
+    # end is included, as in the HTTP Range header
     want = end - start + 1
     for i in range(tries):
         have = os.path.getsize(part) if os.path.exists(part) else 0
@@ -61,7 +60,7 @@ def _fetch_range(url: str, part: str, start: int, end: int, tries: int) -> None:
         raise DownloadError(f"range {start}-{end} of {url} incomplete after {tries} tries ({have} of {want} bytes)")
 
 
-def file_hash(path: str, algorithm: str = "sha256") -> str:
+def file_hash(path, algorithm="sha256"):
     h = hashlib.new(algorithm)
     with open(path, "rb") as fh:
         for buf in iter(lambda: fh.read(1 << 22), b""):
@@ -69,8 +68,7 @@ def file_hash(path: str, algorithm: str = "sha256") -> str:
     return h.hexdigest()
 
 
-def download(url: str, dest: str, size: int | None = None, sha256: str | None = None,
-             md5: str | None = None, connections: int = 4, tries: int = 30) -> dict:
+def download(url, dest, size=None, sha256=None, md5=None, connections=4, tries=30):
     if os.path.exists(dest):
         got = file_hash(dest, "sha256" if sha256 else "md5") if (sha256 or md5) else None
         if got is None or got == (sha256 or md5):
