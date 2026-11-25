@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# injection QC, the run order test, the feature filters, the antiretroviral control and the PCA (prereg 5, 6, 8, 9)
+# injection QC, the run order test, the feature filters, the antiretroviral control and the PCA
 # nothing here compares the groups' feature values, that waits for stage 09
 
 import argparse
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_sample_tables import read_isa
 from mc_common import MODES
 
-# the Broadhurst 2018 thresholds, as pre-registered
+# thresholds from Broadhurst et al. 2018
 DETECT_GROUP = 0.5
 DETECT_QC = 0.7
 RSD_MAX = 0.30
@@ -54,7 +54,7 @@ def log2_na(a):
 
 
 def filter_mode(res, tag, samples, qcs, height, detected, rsd_max):
-    # prereg 8.1 to 8.4, in that order, and the log keeps the reason for each step
+    # the four filters in this order, and the log keeps the reason for each step
     hc = list(samples.loc[samples["group"] == "HC", "sample_name"])
     plwh = list(samples.loc[samples["group"] == "PLWH", "sample_name"])
     study = hc + plwh
@@ -81,7 +81,7 @@ def filter_mode(res, tag, samples, qcs, height, detected, rsd_max):
          "technical variance too close to the total variance to carry biological information"),
     ]
     if not qcs or len(qcs) <= 2:
-        steps = steps[:1]  # with no QCs, the RSD, D-ratio and QC detection steps are dropped (section 7)
+        steps = steps[:1]  # with no QCs, the RSD, D-ratio and QC detection steps are dropped
     keep = pd.Series(True, index=q.index)
     log = []
     for name, ok, crit, why in steps:

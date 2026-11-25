@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# one ion mode, once all its files are processed: run order, the RT and drift rules (prereg 5 to 7), MassCube alignment, clean-up
+# one ion mode, once all its files are processed: run order, retention time and drift checks, MassCube alignment, clean-up
 # --test aligns whatever is there into work/<mode>/test/ and leaves everything else alone
 
 import argparse
@@ -18,7 +18,7 @@ from disk_usage import tree_bytes
 from mc_common import (MODES, internal_standard, match_top_features, mode_params, read_manifest,
                        read_single, run_order, set_parameter)
 
-# prereg section 7
+# limits for the retention time and drift checks
 RT_LIMIT_MIN = 0.05
 DRIFT_MIN_QC = 8
 DRIFT_MAX_GAP = 20
@@ -130,14 +130,14 @@ def main():
     ################## feature grouping ##################
     # MassCube groups after annotation, but grouping reads the .mzpkl caches and quietly leaves
     # features ungrouped without them, and the caches have to go before the database is downloaded,
-    # so we group here (deviation 2); a library adduct can then not be used for grouping
+    # so we group here, which means a library adduct cannot be used for grouping
     t0 = time.monotonic()
     group_features_after_alignment(features, params)
     for f in features:
         f.isotope_signals = convert_signals_to_string(f.isotope_signals)
     t_group = time.monotonic() - t0
     # one gzipped copy, after grouping (positive mode: 1.14 GB down to 0.24 GB),
-    # because the 3.3 GB database has to fit next to both modes' features under the 9.5 GB ceiling
+    # because the 3.3 GB database later has to fit on disk next to both modes' features
     with gzip.open(os.path.join(params.project_file_dir, "aligned_features_grouped.pkl.gz"), "wb", compresslevel=6) as fh:
         pickle.dump(features, fh)
 

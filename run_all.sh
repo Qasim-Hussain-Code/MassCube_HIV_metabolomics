@@ -45,7 +45,7 @@ stage 02 "study metadata" bash "$ROOT/scripts/02_download_metadata.sh" "${FORCE[
 stage 03 "sample tables" bash "$ROOT/scripts/03_sample_table.sh" "${FORCE[@]+"${FORCE[@]}"}"
 
 ################## raw files, one ion mode at a time ##################
-# the scan caches of both modes together do not fit in 10 GB
+# one mode at a time, because the scan caches of both modes together take too much disk
 for mode in pos neg; do
     stage 04 "$mode mode, pilot" bash "$ROOT/scripts/04_process_mode.sh" --mode "$mode" --pilot "${FORCE[@]+"${FORCE[@]}"}"
     stage 05 "$mode mode, pilot rules" bash "$ROOT/scripts/05_pilot_rules.sh" --mode "$mode" "${FORCE[@]+"${FORCE[@]}"}"
@@ -58,14 +58,14 @@ stage 07 "annotation and normalisation" bash "$ROOT/scripts/07_annotate.sh" "${F
 stage 08 "injection QC, filters, positive control" bash "$ROOT/scripts/08_qc_filters.sh" "${FORCE[@]+"${FORCE[@]}"}"
 stage 09 "statistics" bash "$ROOT/scripts/lib/r_stage.sh" 09_statistics scripts/09_statistics.R "${FORCE[@]+"${FORCE[@]}"}"
 
-################## exploratory analyses (prereg section 12) and figures ##################
+################## exploratory analyses and figures ##################
 stage 10 "pathway over-representation" bash "$ROOT/scripts/lib/py_stage.sh" 10_pathways scripts/lib/pathways.py "${FORCE[@]+"${FORCE[@]}"}"
 stage 10 "classifier" bash "$ROOT/scripts/lib/py_stage.sh" 10_classifier scripts/lib/classifier.py "${FORCE[@]+"${FORCE[@]}"}"
 stage 10 "PERMANOVA" bash "$ROOT/scripts/lib/r_stage.sh" 10_permanova scripts/10_permanova.R "${FORCE[@]+"${FORCE[@]}"}"
 stage 11 "figures" bash "$ROOT/scripts/lib/r_stage.sh" 11_figures scripts/11_figures.R "${FORCE[@]+"${FORCE[@]}"}"
 
 ################## post hoc checks ##################
-# these were not pre-registered, and the README says so wherever it uses them
+# extra checks added after the main results, so the README marks them as post hoc
 stage 12 "post hoc checks" bash "$ROOT/scripts/lib/py_stage.sh" 12_post_hoc scripts/lib/post_hoc.py "${FORCE[@]+"${FORCE[@]}"}"
 
 ################## time and memory of every stage in one table ##################

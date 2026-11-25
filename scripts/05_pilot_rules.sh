@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# applies the pilot m/z rule and projects time and disk for one ion mode (prereg sections 7 and 15)
+# checks the m/z tolerance on the six pilot files and estimates the time and disk the whole ion mode will need
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

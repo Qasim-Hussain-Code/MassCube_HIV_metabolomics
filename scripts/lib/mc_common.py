@@ -104,7 +104,7 @@ def internal_standard(table, mode, ppm=10.0):
 
 
 def match_top_features(tables, top=200, mz_tol=0.02, rt_tol=0.5):
-    # prereg section 7: the reference is the file in the middle by total height (index n // 2),
+    # the reference is the file in the middle by total height (index n // 2),
     # which is how MassCube picks its retention time anchor; we only return features found in every file
     names = list(tables)
     totals = np.array([tables[n]["peak_height"].sum() for n in names])

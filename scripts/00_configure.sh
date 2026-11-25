@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# writes project.conf with the threads, RAM and disk budget of this machine, which every later stage reads
+# writes project.conf with the threads, RAM and disk space to use on this machine, and every later stage reads it
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

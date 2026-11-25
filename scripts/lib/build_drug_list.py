@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# writes config/antiretrovirals.tsv, the drug list of prereg section 9 with PubChem ids; stage 07 picks the GNPS spectra by its InChIKeys
+# writes config/antiretrovirals.tsv, the 20 antiretrovirals we look for, with their PubChem ids
+# stage 07 picks the GNPS drug spectra by these InChIKeys
 
 import argparse
 import csv

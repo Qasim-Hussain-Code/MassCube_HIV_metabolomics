@@ -27,7 +27,7 @@ mkdir -p "$ROOT/logs" "$ROOT/.cache/tmp"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WINDOWS=1 ;; *) WINDOWS=0 ;; esac
 winpath() { if [[ $WINDOWS -eq 1 ]]; then cygpath -w "$1"; else echo "$1"; fi; }
 
-# keep the package caches inside the project so the disk budget counts them
+# keep the package caches inside the project, so the disk check counts them too
 CONDA_PKGS_DIRS="$(winpath "$ROOT/.cache/conda_pkgs")"
 PIP_CACHE_DIR="$(winpath "$ROOT/.cache/pip")"
 export CONDA_PKGS_DIRS PIP_CACHE_DIR

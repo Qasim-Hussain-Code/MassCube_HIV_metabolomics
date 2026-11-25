@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# prereg sections 7 and 15: the m/z rule on the pilot files and a projection for the whole mode, made before it runs
+# checks the m/z tolerance on the pilot files and estimates time and disk for the whole mode before it runs
 # exit code 10 means the tolerance was widened, and 05_pilot_rules.sh then processes the pilot again
 
 import argparse

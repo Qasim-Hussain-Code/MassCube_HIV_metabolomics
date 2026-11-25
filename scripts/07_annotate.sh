@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # annotates both ion modes against the MS/MS libraries and writes the normalised tables
-# the 3.3 GB database is only downloaded after both modes' scan caches are deleted (prereg section 14)
+# the 3.3 GB database is only downloaded once both modes' scan caches are gone, to save disk space
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

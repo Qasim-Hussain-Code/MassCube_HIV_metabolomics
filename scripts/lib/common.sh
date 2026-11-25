@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shared functions that every stage sources: settings, stamps, the disk budget and the resource rows
+# shared functions that every stage sources: settings, stamps, the disk check and the time and memory log
 # these two warnings only show up when this file is checked on its own
 # shellcheck disable=SC2218,SC2034
 
@@ -41,7 +41,7 @@ stage_mark_done() {
     date -u +%Y-%m-%dT%H:%M:%SZ > "$(stamp_file "$1")"
 }
 
-################## disk budget ##################
+################## disk check ##################
 any_python() {
     # use the python in env/ once it exists, and before that the first python that really runs
     # on Windows, python3 can be the Microsoft Store shortcut, which is on the PATH but does nothing
@@ -79,8 +79,8 @@ free_bytes() {
 gb() { awk -v b="$1" 'BEGIN {printf "%.2f", b / 1024^3}'; }
 
 require_space() {   # <incoming_bytes> [current_project_bytes]
-    # two limits: the project has to stay under the ceiling, and the drive has to keep
-    # FREE_FLOOR_GB free, because Windows grows its pagefile on C: whenever it wants
+    # stop before the project gets too close to the --disk size, or the drive drops below 2 GB free
+    # (Windows grows its pagefile on C: whenever it wants, so we keep some space spare)
     local incoming="$1" current="${2:-}" free ceiling floor
     [[ -n "$current" ]] || current="$(project_bytes)"
     free="$(free_bytes)"

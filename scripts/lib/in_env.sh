@@ -11,7 +11,7 @@ fi
 # on Windows, conda's Python and R only find their DLLs when Library/ is on the PATH
 export PATH="$ENV:$ENV/Library/mingw-w64/bin:$ENV/Library/usr/bin:$ENV/Library/bin:$ENV/Scripts:$ENV/bin:$ENV/Lib/R/bin/x64:$PATH"
 export CONDA_PREFIX="$ENV"
-# keep the matplotlib and numba caches inside the project so the disk budget counts them
+# keep the matplotlib and numba caches inside the project, so the disk check counts them too
 export MPLCONFIGDIR="$ROOT/.cache/matplotlib"
 export NUMBA_CACHE_DIR="$ROOT/.cache/numba"
 export PYTHONDONTWRITEBYTECODE=1

@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-## PERMANOVA for PLWH against HC in each mode (exploratory, prereg section 12)
+## PERMANOVA for PLWH against HC in each mode (exploratory)
 
 suppressPackageStartupMessages({
     library("data.table")

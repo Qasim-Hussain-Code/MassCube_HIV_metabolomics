@@ -53,7 +53,7 @@ for (tg in names(modes)) {
     panels[[paste0(tg, "b")]] <- ggplot(pc, aes(PC1, PC2, colour = group)) + geom_point(size = 1.6, alpha = 0.85) +
         scale_colour_manual(values = okabe, labels = n_label(pc$group)) + axes +
         labs(colour = NULL, title = sprintf("%s mode: PCA of %d complete features", modes[[tg]], pc$features_used[1]))
-    ## prereg section 8 asks for the PCA coloured by injection order as well as by group
+    ## the same PCA coloured by injection order, to see whether run order drives it
     panels[[paste0(tg, "c")]] <- ggplot(pc, aes(PC1, PC2, colour = injection_order, shape = group)) + geom_point(size = 1.6) +
         scale_colour_viridis_c(end = 0.95) + scale_shape_manual(values = c(HC = 16, PLWH = 17, QC = 15)) + axes +
         labs(colour = "injection\norder", shape = NULL, title = sprintf("%s mode: the same PCA by injection order", modes[[tg]])) +
@@ -119,8 +119,8 @@ if (nrow(ac)) {
     verdict <- fread(res("antiretroviral_control_verdict.tsv"))
     long <- rbind(ac[, .(mode, best_level, drug, group = "PLWH", frac = plwh_detected / plwh_n)],
                   ac[, .(mode, best_level, drug, group = "HC", frac = hc_detected / hc_n)])
-    ## the rule counts level 2 only; drawn in one row, the level 3 drugs (nevirapine and zidovudine in every HC)
-    ## would read as detections, while prereg 9 names only level 2 as compounds and reports level 3 as such
+    ## level 2 and level 3 drugs go in separate panels, because a level 3 hit is only a partial match
+    ## and drawn together, nevirapine and zidovudine at level 3 in every HC would look like real detections
     long[, level := factor(best_level, levels = 2:3, labels = c("level 2", "level 3 (analog or partial match)"))]
     fills <- scale_fill_manual(values = okabe, labels = c(HC = sprintf("HC (n = %d)", ac$hc_n[1]), PLWH = sprintf("PLWH (n = %d)", ac$plwh_n[1])))
     rule_line <- data.table(level = factor("level 2", levels = levels(long$level)))

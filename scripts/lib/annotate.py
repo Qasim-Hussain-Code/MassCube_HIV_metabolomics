@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # annotates both modes against the MassCube MS/MS database and the GNPS antiretroviral spectra,
-# then runs LOWESS (if stage 06 switched it on) and PQN; prereg sections 8 and 9
+# then runs LOWESS (if stage 06 switched it on) and PQN normalisation
 
 import argparse
 import copy
@@ -56,7 +56,7 @@ def fetch_database(root, conf):
 
 def drug_library(root, conf):
     # we write the drug spectra as an MSP, because MassCube 1.2.22 has no index_msp_to_pkl,
-    # and load_ms2_db indexes an MSP in memory with the same unweighted entropy as the main database (deviation 3)
+    # and load_ms2_db indexes an MSP in memory with the same unweighted entropy as the main database
     # the MGF has no INCHIKEY, ADDUCT or FORMULA field, only INCHI and SMILES (often N/A) and a free-text NAME,
     # so the InChIKey comes from the record's metadata CSV (gnps_libid there is SPECTRUMID in the MGF)
     from pyteomics import mgf
@@ -111,7 +111,7 @@ def drug_library(root, conf):
 
 
 def level_of(f):
-    # prereg section 9: level 2 needs an identity search, similarity over 0.7, at least 3 matched peaks
+    # level 2 needs an identity search, similarity over 0.7, at least 3 matched peaks
     # and the precursor within 10 ppm of the library's
     mode = f.search_mode or ""
     if mode == "identity_search" and f.similarity is not None and f.similarity > 0.7 \

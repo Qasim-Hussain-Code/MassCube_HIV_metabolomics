@@ -25,7 +25,7 @@ done
 case "$MODE" in pos|neg) ;; *) echo "04_process_mode: --mode pos or --mode neg is required" >&2; exit 2 ;; esac
 
 if [[ $PILOT -eq 1 ]]; then STAGE="04_pilot_$MODE"; else STAGE="04_process_$MODE"; fi
-# the full mode needs the m/z tolerance that the pilot decides (prereg section 7)
+# the full run needs the m/z tolerance that the pilot settles
 if [[ $PILOT -eq 0 && $LIMIT -eq 0 && ! -f "$(stamp_file "05_rules_$MODE")" ]]; then
     echo "04_process_mode: the pilot rules for $MODE have not been applied; run scripts/05_pilot_rules.sh --mode $MODE first" >&2
     exit 1

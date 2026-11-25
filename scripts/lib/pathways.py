@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# KEGG over-representation, exploratory (prereg 12, after Wieder et al. 2021)
+# KEGG over-representation, exploratory (after Wieder et al. 2021)
 # the background is the endogenous level 2 compounds that passed the filters, never all of KEGG; KEGG lookups are kept in config/
 
 import argparse
@@ -81,7 +81,7 @@ def kegg_ids(pairs, cache_path):
         pd.DataFrame(columns=["inchikey", "kegg_id", "source", "retrieved"])
     known = set(cache["inchikey"])
     today = datetime.date.today().isoformat()
-    # KEGG's conv/ maps PubChem SIDs and not CIDs, so the C numbers come from PubChem's synonyms (deviation 4)
+    # KEGG's conv/ maps PubChem SIDs and not CIDs, so the C numbers come from PubChem's synonyms
     new = []
     try:
         for k, name in pairs:

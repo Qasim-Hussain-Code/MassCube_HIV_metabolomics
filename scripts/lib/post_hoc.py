@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# post hoc checks, none of them pre-registered: run order, mass calibration and the zero heights in the QC RSD
+# extra checks added after the main results: run order, mass calibration and the zero heights in the QC RSD
 
 import argparse
 import os

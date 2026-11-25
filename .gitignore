@@ -15,7 +15,7 @@ work/
 *.msp
 
 # the conda environment, Miniforge if it had to be installed here, and every package cache
-# they sit inside the project on purpose, so that du -sb . measures everything against the disk budget
+# they sit inside the project on purpose, so that du -sb . counts everything
 env/
 miniforge/
 .cache/

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # one raw file at a time: download, check the checksum, convert to mzML, check the mzML, run MassCube, delete
-# MassCube's own workflow wants all mzML files of a mode on disk together, and 115 of them do not fit in 10 GB
+# MassCube's own workflow wants all mzML files of a mode on disk together, which would take far too much space
 
 import argparse
 import copy
@@ -136,7 +136,7 @@ def trfp_metadata(path):
 
 
 def pilot_files(table, seed):
-    # prereg section 15: the first and the last QC, then 2 HC, 1 INR and 1 IR drawn with the seed
+    # the first and the last QC, then 2 HC, 1 INR and 1 IR drawn with the seed
     qcs = sorted((r for r in table if r["is_qc"] == "yes"), key=lambda r: int(re.sub(r"\D", "", r["sample_name"])))
     rng = random.Random(seed)
     pick = [qcs[0]["sample_name"], qcs[-1]["sample_name"]]
@@ -275,7 +275,7 @@ def main():
             "ms1_scans": info["ms1"], "ms2_scans": info["ms2"], "all_centroid": "yes", "polarity": mode,
             **acq,
             "run_start": run_start.isoformat(), "first_scan_min": f"{info['first']:.4f}", "last_scan_min": f"{info['last']:.4f}",
-            # what MassCube itself reads from the header, kept to back deviation 1
+            # what MassCube itself reads from the header, kept to show where it misses the start time
             "masscube_ms_type": ms_type, "masscube_ion_mode": mc_mode, "masscube_start_time": mc_start.isoformat() if mc_start else "None",
             "features": n_features, "single_file_bytes": os.path.getsize(txt), "mzpkl_bytes": os.path.getsize(mzpkl),
             "download_s": "NA" if got.get("resumed") else f"{t_download:.0f}", "convert_s": f"{t_convert:.0f}", "masscube_s": f"{t_masscube:.0f}",
@@ -284,7 +284,7 @@ def main():
             "project_bytes_after": "", "processed": datetime.datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M:%S%z"),
         }
         # what stays is the feature table, the .mzpkl that gap filling reads later, and the manifest row
-        # the pilot keeps its raw files until the m/z rule is applied (prereg section 7), in case it has to run again
+        # the pilot keeps its raw files until the m/z tolerance is settled, in case it has to run again
         if not a.pilot:
             os.remove(raw)
         os.remove(mzml)
