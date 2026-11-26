@@ -92,7 +92,7 @@ I added these after the main results (`results/post_hoc_checks.tsv`).
 
 | | |
 |---|---|
-| Accession | MetaboLights MTBLS9264, revision 2 of 8 September 2025 |
+| Accession | MetaboLights MTBLS9264 |
 | Material | stool, one sample per person |
 | Groups | 70 PLWH (32 INR, 38 IR), all on antiretroviral therapy for two years with undetectable viral load, and 34 HC |
 | Instrument, from the raw files | Thermo Q Exactive HF-X Orbitrap, 16.5 min reverse-phase runs, positive and negative mode injected separately |
