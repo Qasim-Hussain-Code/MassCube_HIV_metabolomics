@@ -2,7 +2,7 @@
 
 An analysis of MetaboLights MTBLS9264, untargeted LC-MS of stool from people living with HIV and healthy controls, processed from the raw spectra with MassCube.
 
-I processed all 229 raw files and compared 70 people living with HIV (PLWH) with 34 healthy controls (HC). Of the features that passed quality control, 1,225 of 3,898 in positive mode and 563 of 2,190 in negative mode differ between the groups at q < 0.05. Two things limit what that means. The samples were run group by group, so the differences cannot be separated from injection order: with order in the model, 93 and 285 of them remain. And antiretroviral drugs, which every PLWH was taking, also turned up in several healthy controls, so the drug check I used as a positive control failed.
+I processed all 229 raw files and compared 70 people living with HIV (PLWH) with 34 healthy controls (HC). Of the features that passed quality control, 1,225 of 3,898 in positive mode and 563 of 2,190 in negative mode differ between the groups at q < 0.05. Two things limit what that means. The samples were run group by group, so the differences cannot be separated from injection order: with order in the model, 93 and 285 of them remain. And antiretroviral drugs, which every PLWH was taking, also turned up in several healthy controls, so the drug check I used as a positive control is limited.
 
 ## Results
 
