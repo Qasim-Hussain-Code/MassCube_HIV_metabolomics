@@ -50,7 +50,7 @@ find_conda() {
 
 CONDA="$(find_conda)"
 if [[ -z "$CONDA" ]]; then
-    # no conda on this computer, so we install Miniforge into the project
+    # no conda, so we install Miniforge into the project
     # the installer is about 90 MB, and about 0.4 GB once unpacked
     require_space $((600 * 1024 * 1024))
     echo "01_install: no conda found, installing Miniforge into miniforge/" | tee -a "$LOG"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# set up project.conf for this computer
+# set up project.conf
 # every other stage reads its threads, RAM and disk settings from there
 # usage: bash scripts/00_configure.sh [--threads N] [--ram GB] [--disk GB] [--yes] [--force]
 set -euo pipefail
@@ -31,7 +31,7 @@ if [[ -f "$CONF" && $FORCE -eq 0 && -z "$THREADS$RAM_GB$DISK_GB" ]]; then
     exit 0
 fi
 
-################## check this computer ##################
+################## check the system ##################
 # number of threads
 detect_threads() {
     if command -v nproc >/dev/null 2>&1; then nproc
@@ -39,7 +39,7 @@ detect_threads() {
     else echo 2; fi
 }
 
-# installed RAM in GB, on Linux, Windows or macOS
+# installed RAM in GB
 detect_ram_gb() {
     # Git Bash on Windows has no /proc/meminfo, so there we ask Windows
     if [[ -r /proc/meminfo ]]; then
@@ -90,7 +90,6 @@ cat <<EOF
   disk    : $DET_DISK GB free (the project may use $DISK_GB GB, stages stop at $DISK_CEILING_GB GB)
 EOF
 
-# ask first, unless --yes was given
 if [[ $YES -eq 0 ]]; then
     read -r -p "Write these values to project.conf? [y/N] " ans
     case "$ans" in y|Y|yes|YES) ;; *) echo "nothing written"; exit 1 ;; esac

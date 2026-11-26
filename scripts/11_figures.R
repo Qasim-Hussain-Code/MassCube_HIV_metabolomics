@@ -124,7 +124,6 @@ if (nrow(ac)) {
     long <- rbind(ac[, .(mode, best_level, drug, group = "PLWH", frac = plwh_detected / plwh_n)],
                   ac[, .(mode, best_level, drug, group = "HC", frac = hc_detected / hc_n)])
     ## level 2 and level 3 drugs go in separate panels, because a level 3 hit is only a partial match
-    ## in one panel, nevirapine and zidovudine at level 3 in every HC would look like real detections
     long[, level := factor(best_level, levels = 2:3, labels = c("level 2", "level 3 (analog or partial match)"))]
     fills <- scale_fill_manual(values = okabe, labels = c(HC = sprintf("HC (n = %d)", ac$hc_n[1]), PLWH = sprintf("PLWH (n = %d)", ac$plwh_n[1])))
     rule_line <- data.table(level = factor("level 2", levels = levels(long$level)))
