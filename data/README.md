@@ -1,6 +1,6 @@
 # data
 
-Nothing in this folder is tracked by git except this file. The pipeline downloads everything here again and checks it against the checksums the sources publish, so a fresh clone gets the same files. The exceptions are the two checksum lists themselves and the MetaboLights study record, which have no published checksum; the sha256 of the study record when we downloaded it is in `results/mtbls9264_metadata_files.tsv`.
+Nothing in this folder is tracked by git except this file. The pipeline downloads everything here again and checks it against the checksums the sources publish, so a fresh clone gets the same files. The exceptions are the two checksum lists themselves and the MetaboLights study record, which have no published checksum. The sha256 of the study record when we downloaded it is in `results/mtbls9264_metadata_files.tsv`.
 
 | folder | written by | what is in it | checked against |
 |---|---|---|---|

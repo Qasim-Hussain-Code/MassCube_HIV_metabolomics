@@ -17,8 +17,9 @@ for (tg in names(modes)) {
     s <- fread(file.path(res_dir, sprintf("%s_samples.tsv", tg)))[excluded == FALSE]
     d <- fread(file.path(res_dir, sprintf("%s_matrix_primary.tsv.gz", tg)))
     m <- t(as.matrix(d[, s$sample_name, with = FALSE]))
-    ## dist() needs complete data, so half the minimum fills the gaps here, and only here
+    ## dist() needs complete data, so here (and only here) we fill the gaps with half the minimum
     m <- apply(m, 2, function(x) { x[is.na(x)] <- min(x, na.rm = TRUE) - 1; x })
+    ## drop features with the same value in every sample, which scale() cannot handle
     m <- m[, apply(m, 2, sd) > 0, drop = FALSE]
     set.seed(20261109)
     fit <- adonis2(dist(scale(m)) ~ group, data = data.frame(group = s$group), permutations = 9999)

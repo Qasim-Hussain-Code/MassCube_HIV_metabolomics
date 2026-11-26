@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# extra checks added after the main results: run order, mass calibration and the zero heights in the QC RSD
+# extra checks we added after the main results
+# run order, mass calibration, the LOWESS tables, zero heights in the QC RSD, and QC drift
 
 import argparse
 import os
@@ -32,13 +33,13 @@ def blocks(study):
 
 
 def level2(search, sim, peaks, ppm, centre):
-    # level_of() in annotate.py, with its 10 ppm window moved to centre
+    # the same test as level_of() in annotate.py, but with the 10 ppm window centred on centre instead of 0
     # the tables round similarity to 4 decimals, so >= keeps what level_of passed at 0.70004
     return (search == "identity_search") & (sim >= 0.7) & (peaks >= 3) & ppm.notna() & ((ppm - centre).abs() <= 10)
 
 
 def control_passes(ann, hits, first, det, study, centre):
-    # the positive control as qc_filters.py does it, with the levels from the moved window
+    # the positive control as qc_filters.py runs it, with the levels from the centred window
     lv = np.where(level2(ann["search_mode"], ann["similarity"], ann["matched_peak_number"], ann["precursor_ppm"], centre), 2,
                   np.where(ann["search_mode"].isin(SEARCHES), 3, 4))
     # the GNPS drug spectra were searched by identity only
@@ -124,7 +125,8 @@ def main():
             add(mode, f"antiretrovirals passing the control rule, window {label}", len(passing), ", ".join(passing) or "none")
 
         ################## LOWESS tables ##################
-        # they feed one sensitivity analysis only; this shows how far the fit pushes the heights
+        # these tables feed one sensitivity analysis only
+        # here we look at how far the LOWESS fit pushes the heights
         lw_path = os.path.join(res, f"{tag}_height_normalised_with_lowess.tsv.gz")
         if os.path.exists(lw_path):
             lw = pd.read_csv(lw_path, sep="\t").set_index("feature_ID")

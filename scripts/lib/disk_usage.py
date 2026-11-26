@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# prints the bytes under a folder, like du -sb but much faster on Windows (1.7 s against more than 40 min over env/)
-# os.scandir gets the sizes from the folder listing, while Git Bash's du opens every file
+# print the size in bytes of everything under a folder, like du -sb
+# on Windows it is much faster than du (1.7 s against more than 40 min over env/)
+# because os.scandir gets the sizes from the folder listing, while Git Bash's du opens every file
 
 import os
 import sys
@@ -23,7 +24,8 @@ def tree_bytes(top):
                         stack.append(e.path)
                     elif e.is_file(follow_symlinks=False):
                         st = e.stat(follow_symlinks=False)
-                        # count hard links once; Windows listings give no inode, which is why 01 empties the conda cache
+                        # count each hard link only once
+                        # Windows listings give no inode, which is why 01_install.sh deletes the conda package cache
                         key = (st.st_dev, st.st_ino)
                         if st.st_ino and key in seen:
                             continue

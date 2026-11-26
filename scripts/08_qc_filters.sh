@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# checks the injections, filters the features, runs the antiretroviral control and writes the tables that 09 reads
+# check the injections, filter the features and run the antiretroviral positive control
+# then write the tables that 09_statistics.R reads
+# usage: bash scripts/08_qc_filters.sh [--force]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,8 +12,8 @@ FORCE=0
 for arg in "$@"; do
     case "$arg" in
         --force) FORCE=1 ;;
-        --help|-h) echo "usage: scripts/08_qc_filters.sh [--force]"; exit 0 ;;
-        *) echo "unknown argument: $arg" >&2; exit 2 ;;
+        --help|-h) echo "usage: bash scripts/08_qc_filters.sh [--force]"; exit 0 ;;
+        *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
 done
 STAGE="08_qc_filters"

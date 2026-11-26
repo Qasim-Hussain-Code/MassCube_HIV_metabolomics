@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# one ion mode, once all its files are processed: run order, retention time and drift checks, MassCube alignment, clean-up
+# align one ion mode once all its files are processed
+# it works out the run order, checks retention time and drift, runs MassCube's alignment and cleans up after it
 # --test aligns whatever is there into work/<mode>/test/ and leaves everything else alone
 
 import argparse
@@ -128,16 +129,17 @@ def main():
     output_feature_table(ft, os.path.join(params.project_file_dir, "aligned_feature_table_before_annotation.txt"))
 
     ################## feature grouping ##################
-    # MassCube groups after annotation, but grouping reads the .mzpkl caches and quietly leaves
-    # features ungrouped without them, and the caches have to go before the database is downloaded,
-    # so we group here, which means a library adduct cannot be used for grouping
+    # MassCube normally groups features after annotation
+    # but grouping reads the .mzpkl scan caches, and without them it quietly leaves features ungrouped
+    # the caches have to go before the database is downloaded, so we group here, before annotation
+    # this means grouping cannot use the adduct of a library match
     t0 = time.monotonic()
     group_features_after_alignment(features, params)
     for f in features:
         f.isotope_signals = convert_signals_to_string(f.isotope_signals)
     t_group = time.monotonic() - t0
-    # one gzipped copy, after grouping (positive mode: 1.14 GB down to 0.24 GB),
-    # because the 3.3 GB database later has to fit on disk next to both modes' features
+    # save one gzipped copy after grouping (in positive mode this went from 1.14 GB to 0.24 GB)
+    # the 3.3 GB database later has to fit on the disk next to the features of both modes
     with gzip.open(os.path.join(params.project_file_dir, "aligned_features_grouped.pkl.gz"), "wb", compresslevel=6) as fh:
         pickle.dump(features, fh)
 
@@ -151,7 +153,8 @@ def main():
     pd.DataFrame(rows).to_csv(os.path.join(out, f"{tag}_injection_metrics.tsv"), sep="\t", index=False)
 
     ################## clean up ##################
-    # delete the scan caches and gzip the feature tables (about 28 MB down to 10 each), or the other mode will not fit
+    # delete the scan caches and gzip the feature tables (each goes from about 28 MB to 10 MB)
+    # otherwise there is no room for the other mode
     before_bytes = tree_bytes(root)
     if not a.test:
         for n in meta["sample_name"]:
@@ -175,9 +178,9 @@ def main():
                    "project_gb_before_cleanup": round(before_bytes / 1024**3, 3),
                    "project_gb_after_cleanup": round(after_bytes / 1024**3, 3)}]).to_csv(
         os.path.join(out, f"{tag}_alignment_summary.tsv"), sep="\t", index=False)
-    print(f"{mode}: {len(features)} aligned features from {len(meta)} files in {t_align:.0f} s; "
-          f"retention time correction {'on' if correct_rt else 'off'}, LOWESS {'on' if drift else 'off'}; "
-          f"project {before_bytes / 1024**3:.2f} GB before clean-up, {after_bytes / 1024**3:.2f} GB after")
+    print(f"{mode}: {len(features)} aligned features from {len(meta)} files in {t_align:.0f} s, "
+          f"retention time correction {'on' if correct_rt else 'off'}, LOWESS {'on' if drift else 'off'}, "
+          f"project {before_bytes / 1024**3:.2f} GB before clean-up and {after_bytes / 1024**3:.2f} GB after")
 
 
 if __name__ == "__main__":

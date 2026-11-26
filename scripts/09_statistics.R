@@ -1,5 +1,6 @@
 #!/usr/bin/env Rscript
-## limma for PLWH against HC, the sensitivity analyses, INR against IR and power
+## compare PLWH with HC using limma
+## then the sensitivity analyses, INR against IR, and the power calculation
 
 suppressPackageStartupMessages({
     library("data.table")
@@ -25,13 +26,15 @@ read_matrix <- function(tag, variant) {
     m
 }
 
-## at least 3 values in each group, and the same rule for every sensitivity analysis
+## keep features with at least 3 values in each group
+## every sensitivity analysis uses the same rule
 testable <- function(m, g) {
     ok <- rowSums(!is.na(m[, g == "HC", drop = FALSE])) >= min_per_group &
         rowSums(!is.na(m[, g == "PLWH", drop = FALSE])) >= min_per_group
     m[ok, , drop = FALSE]
 }
 
+## limma, with HC as the reference group unless ref says otherwise, and any covariates in extra
 limma_fit <- function(m, g, extra = NULL, ref = "HC") {
     group <- relevel(factor(g), ref = ref)
     design <- if (is.null(extra)) model.matrix(~ group) else model.matrix(~ group + extra)
@@ -42,6 +45,7 @@ limma_fit <- function(m, g, extra = NULL, ref = "HC") {
                AveExpr = tt$AveExpr, t = tt$t, p = tt$P.Value, q = p.adjust(tt$P.Value, "BH"))
 }
 
+## Welch or Wilcoxon test, one feature at a time
 per_feature_test <- function(m, g, fun) {
     p <- apply(m, 1, function(x) {
         a <- x[g == "PLWH"]; b <- x[g == "HC"]
@@ -51,18 +55,21 @@ per_feature_test <- function(m, g, fun) {
     data.table(feature_ID = as.integer(rownames(m)), logFC = lfc, p = p, q = p.adjust(p, "BH"))
 }
 
-## half the minimum is the minimum minus 1 on the log2 scale
+## fill the missing values with half the feature's minimum
+## on the log2 scale, half the minimum is the minimum minus 1
 half_min <- function(m) {
     t(apply(m, 1, function(x) { x[is.na(x)] <- min(x, na.rm = TRUE) - 1; x }))
 }
 
-## exact power of the t-test, integrated over the chi-square distribution of the variance
-## (statsmodels gave answers that did not change steadily with alpha, and scipy's nct gave NaN at these sizes)
+## exact power of the two-sample t-test, integrated over the chi-square distribution of the variance
+## we wrote our own because statsmodels gave answers that did not change steadily with alpha
+## and scipy's noncentral t gave NaN at these sample sizes
 power_t <- function(d, n1, n2, alpha) {
     df <- n1 + n2 - 2; k <- sqrt(n1 * n2 / (n1 + n2)); tc <- qt(1 - alpha / 2, df)
     integrate(function(v) (pnorm(tc * sqrt(v / df) - d * k, lower.tail = FALSE) + pnorm(-tc * sqrt(v / df) - d * k)) * dchisq(v, df),
               0, Inf, rel.tol = 1e-10)$value
 }
+## the smallest effect size (Cohen's d) we could detect with 80% power
 min_d <- function(n1, n2, alpha) uniroot(function(d) power_t(d, n1, n2, alpha) - 0.8, c(0.05, 5), tol = 1e-8)$root
 
 ## ---- Analyses ----------------------------------------------------------------
@@ -124,7 +131,7 @@ for (tag in names(modes)) {
     ## INR against IR, exploratory
     sub <- incl[group == "PLWH"]
     ms <- primary_m[, sub$sample_name, drop = FALSE]
-    gs <- ifelse(sub$subgroup == "INR", "PLWH", "HC")  # testable() looks for these two labels, so INR stands in for PLWH and IR for HC
+    gs <- ifelse(sub$subgroup == "INR", "PLWH", "HC")  # testable() only knows these two labels, so INR goes in as PLWH and IR as HC
     ms <- testable(ms, gs)
     inr <- limma_fit(ms, ifelse(gs == "PLWH", "INR", "IR"), ref = "IR")
     fwrite(inr[order(p)], file.path(res_dir, sprintf("%s_limma_inr_ir.tsv.gz", tag)), sep = "\t")
@@ -132,7 +139,7 @@ for (tag in names(modes)) {
                                                called = inr[q < 0.05, .N], higher_in_plwh = NA_integer_, lower_in_plwh = NA_integer_,
                                                n_reference = sum(sub$subgroup == "IR"), n_comparison = sum(sub$subgroup == "INR"))
 
-    ## power, with the number of features tested for the Bonferroni alpha
+    ## power, using the number of features tested for the Bonferroni alpha
     n1 <- sum(g == "PLWH"); n2 <- sum(g == "HC")
     power_rows[[length(power_rows) + 1]] <- data.table(
         mode = modes[[tag]], n_plwh = n1, n_hc = n2, features_tested = nrow(prim),

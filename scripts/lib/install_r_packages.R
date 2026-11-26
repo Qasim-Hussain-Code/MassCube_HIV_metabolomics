@@ -1,5 +1,6 @@
 #!/usr/bin/env Rscript
-## called by 01_install.sh; it records what got installed instead of pinning versions, so a rebuild reports its own
+## install the R packages, called by 01_install.sh
+## we don't pin versions here, we write down what got installed, so a rebuild records its own versions
 
 args <- commandArgs(trailingOnly = TRUE)
 out_tsv <- args[1]
@@ -21,8 +22,9 @@ if (length(missing)) {
     BiocManager::install(missing, update = FALSE, ask = FALSE, type = if (.Platform$OS.type == "windows") "binary" else getOption("pkgType"))
 }
 still_missing <- setdiff(pkgs, rownames(installed.packages()))
-if (length(still_missing)) stop("packages failed to install: ", paste(still_missing, collapse = ", "))
+if (length(still_missing)) stop("these packages did not install: ", paste(still_missing, collapse = ", "))
 
+## write down the versions
 ip <- installed.packages()[, c("Package", "Version")]
 ip <- ip[ip[, "Package"] %in% c(pkgs, "BiocManager"), , drop = FALSE]
 ip <- ip[order(ip[, "Package"]), , drop = FALSE]

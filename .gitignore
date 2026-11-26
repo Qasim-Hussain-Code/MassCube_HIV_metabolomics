@@ -23,7 +23,8 @@ miniforge/
 # machine settings written by scripts/00_configure.sh
 project.conf
 
-# console logs and stage stamps belong to one run; the measured resource tables next to them are tracked
+# console logs and stage stamps belong to one run, so they are not tracked
+# the resource tables next to them are tracked, because the README takes the run times from them
 logs/*.log
 logs/*.done
 

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# installs everything into env/ (conda environment, ThermoRawFileParser, R packages) and writes the versions to config/
+# install the conda environment, ThermoRawFileParser and the R packages into env/
+# and write down their versions in config/
+# usage: bash scripts/01_install.sh [--force]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,8 +13,8 @@ FORCE=0
 for arg in "$@"; do
     case "$arg" in
         --force) FORCE=1 ;;
-        --help|-h) echo "usage: scripts/01_install.sh [--force]"; exit 0 ;;
-        *) echo "unknown argument: $arg" >&2; exit 2 ;;
+        --help|-h) echo "usage: bash scripts/01_install.sh [--force]"; exit 0 ;;
+        *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
 done
 stage_skip_if_done "$STAGE" "$FORCE"
@@ -34,6 +36,7 @@ export CONDA_PKGS_DIRS PIP_CACHE_DIR
 export CONDA_NOTIFY_OUTDATED_CONDA=false
 
 ################## conda environment ##################
+# look for mamba or conda, first on the PATH and then in the usual install folders
 find_conda() {
     local c
     for c in "$(command -v mamba || true)" "$(command -v conda || true)" \
@@ -47,9 +50,10 @@ find_conda() {
 
 CONDA="$(find_conda)"
 if [[ -z "$CONDA" ]]; then
-    # the Miniforge installer is about 90 MB, and about 0.4 GB once unpacked
+    # no conda on this computer, so we install Miniforge into the project
+    # the installer is about 90 MB, and about 0.4 GB once unpacked
     require_space $((600 * 1024 * 1024))
-    echo "01_install: no conda found; installing Miniforge into miniforge/" | tee -a "$LOG"
+    echo "01_install: no conda found, installing Miniforge into miniforge/" | tee -a "$LOG"
     if [[ $WINDOWS -eq 1 ]]; then
         curl -fL --retry 5 -o "$ROOT/.cache/Miniforge3.exe" \
             "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Windows-x86_64.exe"
@@ -66,7 +70,7 @@ fi
 echo "01_install: using $CONDA ($("$CONDA" --version 2>&1 | tr -d '\r'))" | tee -a "$LOG"
 
 if [[ ! -d "$ENV/conda-meta" ]]; then
-    # room for env/ and its package cache, which we empty at the end
+    # make sure there is room for env/ and its package cache (we empty the cache at the end)
     require_space $((5 * 1024 * 1024 * 1024))
     echo "01_install: creating the environment in env/ (downloads about 1 GB)" | tee -a "$LOG"
     "$CONDA" env create -y -p "$(winpath "$ENV")" -f "$(winpath "$ROOT/config/environment.yml")" 2>&1 | tee -a "$LOG"
@@ -75,11 +79,13 @@ else
 fi
 PY=("$ROOT/scripts/lib/in_env.sh" python)
 RS=("$ROOT/scripts/lib/in_env.sh" Rscript)
+# check that the main python packages load
 "${PY[@]}" -c "import masscube, ms_entropy, psutil" 2>&1 | tee -a "$LOG"
 
 ################## ThermoRawFileParser ##################
 # there is no bioconda build for Windows, so on Windows we take the zip from GitHub
-# the zip has no published checksum, so we save the sha256 of the first download and later downloads have to match it
+# the zip has no published checksum
+# so we save the sha256 of the first download, and every later download has to match it
 CHECKSUMS="$ROOT/config/external_checksums.tsv"
 [[ -f "$CHECKSUMS" ]] || printf "file\tsha256\tsize\tsource\trecorded\n" > "$CHECKSUMS"
 if [[ $WINDOWS -eq 1 ]]; then
@@ -95,7 +101,7 @@ if [[ $WINDOWS -eq 1 ]]; then
             printf "%s\t%s\t%s\t%s\t%s\n" "$(basename "$zip")" "$sha" "$(stat -c %s "$zip")" "$TRFP_ZIP_URL" \
                 "$(date +%Y-%m-%dT%H:%M:%S%z)" >> "$CHECKSUMS"
         elif [[ "$known" != "$sha" ]]; then
-            echo "01_install: ThermoRawFileParser zip sha256 $sha differs from the recorded $known" >&2
+            echo "01_install: the ThermoRawFileParser zip has sha256 $sha, but the first download had $known" >&2
             exit 1
         fi
         mkdir -p "$TRFP_DIR"
@@ -109,6 +115,7 @@ else
     TRFP_SHA="NA"
     [[ -x "$TRFP" ]] || "$CONDA" install -y -p "$ENV" -c conda-forge -c bioconda "thermorawfileparser=$TRFP_VERSION" 2>&1 | tee -a "$LOG"
 fi
+# check installation
 "$TRFP" --version 2>&1 | tr -d '\r' | tee -a "$LOG" || true
 
 ################## R packages ##################
@@ -121,11 +128,13 @@ R_VERSION="$("${RS[@]}" -e 'cat(R.version.string)' 2>/dev/null | tr -d '\r')"
 ################## record the versions ##################
 "${PY[@]}" "$ROOT/scripts/lib/record_versions.py" --root "$(winpath "$ROOT")" \
     --trfp-version "$TRFP_VERSION" --trfp-source "$TRFP_SOURCE" --trfp-sha256 "$TRFP_SHA" --r-version "$R_VERSION" 2>&1 | tee -a "$LOG"
-# everything came from conda-forge, but the export would also list "defaults" from our condarc,
-# and its name and prefix lines would show paths on this laptop, so we clean those out
+# export the exact package list to environment.lock.yml
+# everything came from conda-forge, but without --override-channels the export also lists "defaults" from our condarc
+# we also drop the prefix line and rename the environment, so no paths from this laptop end up in the file
 "$CONDA" env export -p "$(winpath "$ENV")" --override-channels -c conda-forge 2>/dev/null | tr -d '\r' \
     | grep -v '^prefix:' | sed 's/^name: .*/name: masscube_hiv/' > "$ROOT/config/environment.lock.yml"
 
+# save where everything is in project.conf
 set_conf CONDA_EXE_PATH "$CONDA"
 set_conf ENV_PREFIX "$ENV"
 set_conf PYTHON "$ROOT/scripts/lib/in_env.sh python"
@@ -133,7 +142,7 @@ set_conf RSCRIPT "$ROOT/scripts/lib/in_env.sh Rscript"
 set_conf TRFP "$TRFP"
 
 ################## clean up ##################
-echo "01_install: cleaning caches" | tee -a "$LOG"
+echo "01_install: cleaning up the caches" | tee -a "$LOG"
 "$CONDA" clean -a -y 2>&1 | tail -3 | tee -a "$LOG"
 "${PY[@]}" -m pip cache purge 2>&1 | tee -a "$LOG" || true
 # conda clean leaves the extracted packages, which are hard links into env/

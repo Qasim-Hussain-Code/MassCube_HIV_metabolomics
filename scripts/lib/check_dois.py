@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# looks up every DOI in the README in Crossref and its PMID in Europe PMC, and writes results/doi_check.tsv
+# look up every DOI in the README in Crossref, and its PMID in Europe PMC
+# and write what we find to results/doi_check.tsv
 
 import argparse
 import datetime
@@ -37,7 +38,7 @@ def main():
     dois = sorted(set(d.rstrip(".,;)") for d in re.findall(r"\b[Dd][Oo][Ii] (10\.\d{4,9}/\S+)", text)))
     if not dois:
         # stop here, because the table is opened for writing below and would be emptied
-        raise SystemExit("README.md cites no DOI; results/doi_check.tsv left as it was")
+        raise SystemExit("README.md cites no DOI, so results/doi_check.tsv is left as it was")
     today = datetime.date.today().isoformat()
     rows = []
     for d in dois:

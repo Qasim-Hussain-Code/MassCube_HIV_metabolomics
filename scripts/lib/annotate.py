@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# annotates both modes against the MassCube MS/MS database and the GNPS antiretroviral spectra,
-# then runs LOWESS (if stage 06 switched it on) and PQN normalisation
+# annotate both modes against the MassCube MS/MS database and the GNPS antiretroviral spectra
+# then run LOWESS (if stage 06 switched it on) and PQN normalisation
 
 import argparse
 import copy
@@ -23,8 +23,9 @@ from mc_common import MODES, mode_params, read_conf
 GNPS_RECORD = "17232042"
 GNPS_SPECTRA = "GNPS_Drug_Library_Spectra_Drugs_and_Metabolites.mgf"
 GNPS_META = "GNPS_Drug_Library_Metadata_Drugs.csv"
-# (label, molecules, mass added); we work the adduct out from the mass, because the names in the
-# library cannot be trusted for this (some "M+H" records sit at [2M+Na]+)
+# adducts as (label, molecules, mass added)
+# we work out the adduct from the mass, because the adduct names in the library cannot be trusted
+# some records named "M+H" really sit at [2M+Na]+
 ADDUCTS = [("[M+H]+", 1, 1.007276), ("[M+Na]+", 1, 22.989218), ("[M+NH4]+", 1, 18.033823), ("[M+K]+", 1, 38.963158),
            ("[M+H-H2O]+", 1, -17.003289), ("[2M+H]+", 2, 1.007276), ("[2M+Na]+", 2, 22.989218),
            ("[M-H]-", 1, -1.007276), ("[M+Cl]-", 1, 34.969402), ("[M+FA-H]-", 1, 44.998201), ("[2M-H]-", 2, -1.007276)]
@@ -34,8 +35,8 @@ SLIM_DROP = ["MS2", "matched_MS2", "peak_shape", "isotopes"]
 def check_space(root, conf, incoming):
     used, free = tree_bytes(root), shutil.disk_usage(root).free
     if used + incoming > float(conf["DISK_CEILING_GB"]) * 1024**3 or free - incoming < float(conf["FREE_FLOOR_GB"]) * 1024**3:
-        sys.exit(f"disk budget: project {used / 1024**3:.2f} GB, {free / 1024**3:.2f} GB free, "
-                 f"next download {incoming / 1024**3:.2f} GB; stopping")
+        sys.exit(f"disk check: the project is {used / 1024**3:.2f} GB, the drive has {free / 1024**3:.2f} GB free, "
+                 f"and the next download needs {incoming / 1024**3:.2f} GB, so we stop here")
 
 
 def fetch_database(root, conf):
@@ -55,10 +56,10 @@ def fetch_database(root, conf):
 
 
 def drug_library(root, conf):
-    # we write the drug spectra as an MSP, because MassCube 1.2.22 has no index_msp_to_pkl,
-    # and load_ms2_db indexes an MSP in memory with the same unweighted entropy as the main database
-    # the MGF has no INCHIKEY, ADDUCT or FORMULA field, only INCHI and SMILES (often N/A) and a free-text NAME,
-    # so the InChIKey comes from the record's metadata CSV (gnps_libid there is SPECTRUMID in the MGF)
+    # we write the drug spectra as an MSP, because MassCube 1.2.22 has no index_msp_to_pkl
+    # load_ms2_db indexes an MSP in memory with the same unweighted entropy as the main database
+    # the MGF has no INCHIKEY, ADDUCT or FORMULA field, only INCHI and SMILES (often N/A) and a free-text NAME
+    # so the InChIKey comes from the record's metadata CSV, where gnps_libid is the SPECTRUMID of the MGF
     from pyteomics import mgf
     from record_versions import fetch_json
 
@@ -199,15 +200,16 @@ def annotate_mode(root, tag, library, drug_msp, out, work_files):
         t = convert_features_to_df(features=features, sample_names=names, quant_method=f"peak_{quant}")
         t[["feature_ID"] + names].to_csv(os.path.join(out, f"{tag}_{quant}_raw.tsv.gz"), sep="\t", index=False)
     write_normalised(tag, params, meta, out)
-    print(f"{mode}: {len(features)} features annotated in {t_annot:.0f} s; level 2: {sum(v == 2 for v in levels.values())}, "
-          f"level 3: {sum(v == 3 for v in levels.values())}; drug hits: {len(drug_rows)}; "
+    print(f"{mode}: {len(features)} features annotated in {t_annot:.0f} s, level 2: {sum(v == 2 for v in levels.values())}, "
+          f"level 3: {sum(v == 3 for v in levels.values())}, drug hits: {len(drug_rows)}, "
           f"LOWESS {'on' if params.signal_normalization else 'off'}")
 
 
 def pqn(t, meta, method):
-    # MassCube's sample_normalization without its blank test
-    # 1.2.22 runs that test even when there are no blanks: the blank mean over no columns is NaN, every feature fails,
-    # every factor comes out NaN, and the int64 cast turns every value into -2**63 (which is what the first run wrote)
+    # MassCube's sample_normalization, without its blank test
+    # MassCube 1.2.22 runs that test even when there are no blanks
+    # the blank mean over no columns is NaN, so every feature fails the test and every factor comes out NaN
+    # then the int64 cast turns every value into -2**63, which is what our first run wrote
     from masscube.normalization import find_normalization_factors, high_quality_feature_selection, sample_normalization_by_factors
     cols = list(meta.iloc[:, 0])
     data = t[cols].to_numpy(copy=True)
@@ -219,7 +221,7 @@ def pqn(t, meta, method):
 
 
 def write_normalised(tag, params, meta, out):
-    # works from the raw tables on disk (MassCube writes whole numbers), so --tables-only gives the same values
+    # this works from the raw tables on disk (MassCube writes whole numbers), so --tables-only gives the same values
     from masscube.normalization import signal_normalization
     meta_n = meta[~meta["conditioning_qc"].astype(bool)].reset_index(drop=True)  # conditioning QCs left out
     cols = ["feature_ID"] + list(meta_n.iloc[:, 0])
@@ -234,7 +236,8 @@ def write_normalised(tag, params, meta, out):
 
     for quant in ("height", "area"):
         normalise(quant, params.signal_normalization).to_csv(os.path.join(out, f"{tag}_{quant}_normalised.tsv.gz"), sep="\t", index=False)
-    # the other LOWESS choice as well, for the sensitivity analysis (LOWESS will not run on fewer than 3 QCs)
+    # write the other LOWESS choice as well, for the sensitivity analysis
+    # LOWESS will not run on fewer than 3 QCs
     if int(meta_n["is_qc"].sum()) >= 3:
         normalise("height", not params.signal_normalization).to_csv(
             os.path.join(out, f"{tag}_height_normalised_{'without' if params.signal_normalization else 'with'}_lowess.tsv.gz"),
@@ -246,7 +249,7 @@ def main():
     ap.add_argument("--root", required=True)
     ap.add_argument("--test", action="store_true", help="positive mode into work/pos/test/ against --library, no downloads")
     ap.add_argument("--library", help="local MSP or pickle used instead of the downloads (--test)")
-    ap.add_argument("--tables-only", action="store_true", help="redo LOWESS and PQN from the raw tables; no database")
+    ap.add_argument("--tables-only", action="store_true", help="redo LOWESS and PQN from the raw tables, without the database")
     a = ap.parse_args()
     root = a.root
     conf = read_conf(root)
@@ -266,7 +269,7 @@ def main():
     else:
         for tag in MODES:
             if not os.path.exists(os.path.join(root, "logs", f"06_align_{tag}.done")):
-                sys.exit(f"{MODES[tag]} mode is not aligned yet; the database is fetched only after both modes are")
+                sys.exit(f"{MODES[tag]} mode is not aligned yet, and the database is only downloaded once both modes are")
         library = fetch_database(root, conf)
         drug_msp, _ = drug_library(root, conf)
         tags = list(MODES)
@@ -276,8 +279,8 @@ def main():
     loaded = {library: mca.load_ms2_db(library)}
     load_s, rss1 = time.monotonic() - t0, me.memory_info().rss
     if not a.test:
-        # the database is 3.3 GB, and load_once below serves both modes from memory,
-        # so we delete it before writing anything; a rerun downloads it again
+        # the database is 3.3 GB, and load_once below keeps it in memory for both modes
+        # so we delete the file before writing anything, and a rerun downloads it again
         os.remove(library)
     es = loaded[library]
     from importlib.metadata import version

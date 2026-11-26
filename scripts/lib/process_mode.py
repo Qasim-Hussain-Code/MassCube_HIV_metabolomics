@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# one raw file at a time: download, check the checksum, convert to mzML, check the mzML, run MassCube, delete
-# MassCube's own workflow wants all mzML files of a mode on disk together, which would take far too much space
+# process the raw files one at a time
+# download, check the checksum, convert to mzML, check the mzML, run MassCube, then delete the raw file and the mzML
+# MassCube's own workflow wants all mzML files of a mode on disk together, which takes far too much space
 
 import argparse
 import copy
@@ -40,18 +41,18 @@ def check_space(root, conf, incoming):
     ceiling = float(conf["DISK_CEILING_GB"]) * 1024**3
     floor = float(conf["FREE_FLOOR_GB"]) * 1024**3
     if used + incoming > ceiling:
-        sys.exit(f"disk budget: project is {used / 1024**3:.2f} GB and the next file needs "
-                 f"{incoming / 1024**3:.2f} GB, above the {conf['DISK_CEILING_GB']} GB ceiling; stopping")
+        sys.exit(f"disk check: the project is {used / 1024**3:.2f} GB and the next file needs "
+                 f"{incoming / 1024**3:.2f} GB more, which goes over the {conf['DISK_CEILING_GB']} GB limit, so we stop here")
     if free - incoming < floor:
-        sys.exit(f"disk budget: {free / 1024**3:.2f} GB free on the drive and the next file needs "
-                 f"{incoming / 1024**3:.2f} GB, leaving less than {conf['FREE_FLOOR_GB']} GB; stopping")
+        sys.exit(f"disk check: the drive has {free / 1024**3:.2f} GB free and the next file needs "
+                 f"{incoming / 1024**3:.2f} GB, which would leave less than {conf['FREE_FLOOR_GB']} GB, so we stop here")
 
 
 def inspect_mzml(path):
     # ThermoRawFileParser writes one element per line, so we never need to decode a binary array
     out = {"ms1": 0, "ms2": 0, "centroid": 0, "profile": 0, "pos": 0, "neg": 0,
            "first": None, "last": None, "start": None, "spectra": 0}
-    # count each term once per spectrum and only inside <spectrum>,
+    # count each term once per spectrum and only inside <spectrum>
     # because the header and the chromatograms carry the same terms
     inside = False
     seen = set()
@@ -198,13 +199,14 @@ def main():
         txt = os.path.join(params.single_file_dir, name + ".txt")
         mzpkl = os.path.join(params.tmp_file_dir, name + ".mzpkl")
         if raw_name in done and os.path.exists(txt) and os.path.exists(mzpkl):
-            print(f"{name}: already processed; skipping")
+            print(f"{name}: already processed, skipping")
             continue
         if a.limit and processed >= a.limit:
             break
         entry = listing[name]
         size = int(entry["size_bytes"])
-        # room for the raw file, the mzML (QC1: 154 MB from 335) and MassCube's outputs, with some to spare
+        # make sure there is room for the raw file, the mzML and MassCube's outputs, with some to spare
+        # (for QC1, the 335 MB raw file gave a 154 MB mzML)
         check_space(root, conf, size * 4)
 
         ################## download and check the checksum ##################
@@ -212,7 +214,8 @@ def main():
         t0 = time.monotonic()
         got = download(f"{BASE}/{raw_name}", raw, size=size, sha256=entry["sha256_published"], connections=a.connections)
         t_download = time.monotonic() - t0
-        # a raw file left over from an interrupted run is only checked again, so its time is not a download time (NA below)
+        # a raw file left over from an interrupted run is only checked again, not downloaded
+        # so its download time is written as NA
         verb = "already present" if got.get("resumed") else f"downloaded in {t_download:.0f} s"
         print(f"{name}: {size / 1024**2:.0f} MB {verb}, sha256 verified")
 
@@ -293,7 +296,7 @@ def main():
             fh.write("\t".join(str(row[k]) for k in MANIFEST_FIELDS) + "\n")
         processed += 1
         print(f"{name}: {info['ms1']} MS1 and {info['ms2']} MS2 scans to {info['last']:.2f} min, {acq['instrument_model']}, "
-              f"{n_features} features; mzML {row['mzml_bytes'] / 1024**2:.0f} MB, mzpkl {row['mzpkl_bytes'] / 1024**2:.0f} MB; "
+              f"{n_features} features, mzML {row['mzml_bytes'] / 1024**2:.0f} MB, mzpkl {row['mzpkl_bytes'] / 1024**2:.0f} MB, "
               f"convert {t_convert:.0f} s, MassCube {t_masscube:.0f} s")
 
     if a.pilot:

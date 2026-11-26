@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# the checks to pass before the v1.0 tag; exits with 1 if any of them fails
+# checks to run before the v1.0 tag
+# it exits with 1 if any of them fails
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || exit 1
@@ -52,12 +53,12 @@ for st in 01_install 02_download_metadata 03_sample_table 04_pilot_pos 05_rules_
     fi
 done
 
-echo "== 6. disk: the literal du -sb of the project against the budget =="
+echo "== 6. disk: du -sb of the whole project against the --disk size =="
 bytes="$(project_bytes_du)"
 echo "du -sb: $(gb "$bytes") GB against ${DISK_GB} GB"
 (( bytes < DISK_GB * 1024 * 1024 * 1024 )) || status=1
 
-echo "== 7. authorship and trace check of the pre-push hook, on HEAD =="
+echo "== 7. the pre-push hook's checks, run on HEAD =="
 if [[ -x .git/hooks/pre-push ]]; then
     printf 'refs/heads/main %s refs/heads/main %s\n' "$(git rev-parse HEAD)" 0000000000000000000000000000000000000000 \
         | bash .git/hooks/pre-push origin manual && echo "passes" || status=1

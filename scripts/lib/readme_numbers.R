@@ -1,8 +1,9 @@
 #!/usr/bin/env Rscript
-## prints every table the README takes a number from, to check the README against them
+## print every table the README takes a number from, so the README can be checked against them
 
 suppressPackageStartupMessages(library("data.table"))
-## byte counts and summed heights go past 2^31, and without bit64 fread's integer64 columns print as nonsense
+## byte counts and summed heights go past 2^31
+## without bit64, fread's integer64 columns print as nonsense, so we read them as doubles
 options(datatable.integer64 = "double")
 root <-normalizePath(file.path(dirname(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))), "..", ".."), winslash = "/")
 res <- function(f) file.path(root, "results", f)
@@ -35,13 +36,14 @@ show("post_hoc_checks.tsv")
 cat("\n==== conversion_manifest.tsv ====\n")
 if (file.exists(res("conversion_manifest.tsv"))) {
     m <- fread(res("conversion_manifest.tsv"))
-    ## as.numeric because the median of 115 integers is an integer and of 114 a double, and data.table wants one type per column
+    ## as.numeric, because the median of 115 integers is an integer but the median of 114 is a double
+    ## and data.table wants one type per column
     print(m[, .(files = .N, raw_gb = sum(as.numeric(raw_bytes)) / 1024^3, mzml_gb = sum(as.numeric(mzml_bytes)) / 1024^3,
                 median_last_scan_min = median(last_scan_min), median_features = as.numeric(median(features)),
                 instrument = paste(unique(instrument_model), collapse = "; ")), by = mode])
 }
 cat("\n==== logs/*.resources.tsv ====\n")
-## rows named by their file, as in resources_all.tsv, because the first install's row says 01_install inside its file too
+## each row takes its stage name from the file name, as in resources_all.tsv
 r <- rbindlist(lapply(list.files(file.path(root, "logs"), pattern = "\\.resources\\.tsv$", full.names = TRUE),
                       function(f) fread(f)[, stage := sub("\\.resources\\.tsv$", "", basename(f))]), fill = TRUE)
 print(r[, .(stage, elapsed_s, peak_rss_mb, disk_before_gb, disk_after_gb)])

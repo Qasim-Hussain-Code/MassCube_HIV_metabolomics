@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
-# runs the whole analysis stage by stage; a finished stage leaves a stamp in logs/ and is skipped next time
+# run the whole analysis, stage by stage
+# a finished stage leaves a stamp in logs/, so running this again picks up where it stopped
+# usage: bash run_all.sh [--from NN] [--force]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FROM="00"
 FORCE=()
 
+################## read the options ##################
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --from) FROM="$2"; shift 2 ;;
         --force) FORCE=(--force); shift ;;
         --help|-h) echo "usage: bash run_all.sh [--from NN] [--force]   (--from 05 starts at stage 05 and runs the rest)"; exit 0 ;;
-        *) echo "unknown argument: $1" >&2; exit 2 ;;
+        *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
 
@@ -27,6 +30,7 @@ runs_from() {
 mkdir -p "$ROOT/logs" "$ROOT/results" "$ROOT/figures" "$ROOT/data"
 T_ALL=$(date +%s)
 
+# run one stage and keep what it prints in logs/
 # usage: stage NN "description" command...
 stage() {
     local num="$1" desc="$2"; shift 2
@@ -35,7 +39,7 @@ stage() {
     local log="${num}_${desc//[^A-Za-z0-9]/_}"
     "$@" 2>&1 | tee "$ROOT/logs/${log}_console.log"
     local rc=${PIPESTATUS[0]}
-    if [[ $rc -ne 0 ]]; then echo "stage $num failed with exit code $rc" >&2; exit "$rc"; fi
+    if [[ $rc -ne 0 ]]; then echo "stage $num stopped with exit code $rc" >&2; exit "$rc"; fi
 }
 
 ################## set up ##################
@@ -45,7 +49,7 @@ stage 02 "study metadata" bash "$ROOT/scripts/02_download_metadata.sh" "${FORCE[
 stage 03 "sample tables" bash "$ROOT/scripts/03_sample_table.sh" "${FORCE[@]+"${FORCE[@]}"}"
 
 ################## raw files, one ion mode at a time ##################
-# one mode at a time, because the scan caches of both modes together take too much disk
+# one mode at a time, because the scan caches of both modes together take too much disk space
 for mode in pos neg; do
     stage 04 "$mode mode, pilot" bash "$ROOT/scripts/04_process_mode.sh" --mode "$mode" --pilot "${FORCE[@]+"${FORCE[@]}"}"
     stage 05 "$mode mode, pilot rules" bash "$ROOT/scripts/05_pilot_rules.sh" --mode "$mode" "${FORCE[@]+"${FORCE[@]}"}"
@@ -65,15 +69,15 @@ stage 10 "PERMANOVA" bash "$ROOT/scripts/lib/r_stage.sh" 10_permanova scripts/10
 stage 11 "figures" bash "$ROOT/scripts/lib/r_stage.sh" 11_figures scripts/11_figures.R "${FORCE[@]+"${FORCE[@]}"}"
 
 ################## post hoc checks ##################
-# extra checks added after the main results, so the README marks them as post hoc
+# extra checks we added after the main results
 stage 12 "post hoc checks" bash "$ROOT/scripts/lib/py_stage.sh" 12_post_hoc scripts/lib/post_hoc.py "${FORCE[@]+"${FORCE[@]}"}"
 
 ################## time and memory of every stage in one table ##################
 {
     printf "stage\telapsed_s\tpeak_rss_mb\tdisk_before_gb\tdisk_after_gb\tnote\n"
-    # each row is named by its file, because the first install's file also says 01_install inside
+    # each row takes its stage name from the file name, because both install files say 01_install inside
     for f in "$ROOT"/logs/*.resources.tsv; do
         [[ -f "$f" ]] && tail -n +2 "$f" | cut -f1-6 | awk -F'\t' -v OFS='\t' -v s="$(basename "$f" .resources.tsv)" '{$1 = s; print}'
     done
 } > "$ROOT/logs/resources_all.tsv"
-echo "==> finished in $(( $(date +%s) - T_ALL )) s; per-stage cost in logs/resources_all.tsv"
+echo "==> finished in $(( $(date +%s) - T_ALL )) s, and the time and memory of each stage are in logs/resources_all.tsv"

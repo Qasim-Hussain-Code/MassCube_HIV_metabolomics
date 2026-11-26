@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# KEGG over-representation, exploratory (after Wieder et al. 2021)
-# the background is the endogenous level 2 compounds that passed the filters, never all of KEGG; KEGG lookups are kept in config/
+# KEGG pathway over-representation (exploratory, following Wieder et al. 2021)
+# the background is the endogenous level 2 compounds that passed the filters, never all of KEGG
+# the KEGG lookups are saved in config/
 
 import argparse
 import datetime
@@ -67,8 +68,9 @@ def kegg_by_name(name):
         # safe="" because a bare slash (as in "Cer 14:1;2O/16:0") reads to KEGG as a find option and gets a 400
         txt = get(f"https://rest.kegg.jp/find/compound/{urllib.parse.quote(name.replace(',', ' '), safe='')}")
     except Refused:
-        # KEGG answers some names with 403, for example any with "? " in it (the database has "?" where
-        # superscript numbers were lost); if KEGG is really blocking us, this request fails too and stops the run
+        # KEGG answers some names with 403, for example any name with "? " in it
+        # (the database has "?" where superscript numbers were lost)
+        # if KEGG is really blocking us, this request fails too and stops the run
         get("https://rest.kegg.jp/list/cpd:C00001")
         return "", "KEGG refused the name search (HTTP 403)"
     hits = [l.split("\t")[0].replace("cpd:", "") for l in txt.splitlines()
@@ -162,7 +164,7 @@ def main():
         lim["mode"] = mode
         parts.append(lim)
     comp = pd.concat(parts)
-    # one per InChIKey first block across both modes, keeping the lowest q
+    # one row per InChIKey first block across both modes, keeping the lowest q
     comp["block"] = comp["InChIKey"].str.split("-").str[0]
     comp = comp.sort_values("q").groupby("block").head(1)
     pairs = list(comp[["InChIKey", "annotation"]].drop_duplicates("InChIKey").itertuples(index=False, name=None))
@@ -173,7 +175,7 @@ def main():
     comp[["block", "InChIKey", "annotation", "mode", "feature_ID", "logFC", "q", "significant", "kegg_id"]].to_csv(
         os.path.join(res, "pathway_background.tsv"), sep="\t", index=False)
     links, names = kegg_membership(root)
-    # the human maps are the main result and all reference maps the sensitivity version
+    # the human maps are the main result, and all reference maps are the sensitivity version
     hsa_maps = set(names.loc[names["in_hsa"], "pathway"])
     ora(bg, links[links["pathway"].isin(hsa_maps)], names).to_csv(os.path.join(res, "pathway_ora_hsa.tsv"), sep="\t", index=False)
     ora(bg, links, names).to_csv(os.path.join(res, "pathway_ora_reference.tsv"), sep="\t", index=False)

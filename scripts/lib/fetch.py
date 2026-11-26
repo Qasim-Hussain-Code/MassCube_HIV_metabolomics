@@ -1,6 +1,6 @@
-# downloads that can be resumed, in byte ranges over several connections
-# EBI gave us only 3 to 16 KB/s per connection, so each range goes to its own .partN file,
-# and a file that fails its checksum is deleted, never kept
+# download a file in byte ranges over several connections, so a stopped download can carry on later
+# EBI gave us only 3 to 16 KB/s per connection
+# each range goes to its own .partN file, and a file that fails its checksum is deleted
 # standard library only, because stage 02 runs before env/ exists
 
 import concurrent.futures as cf
@@ -101,13 +101,13 @@ def download(url, dest, size=None, sha256=None, md5=None, connections=4, tries=3
         got = file_hash(tmp, "sha256")
         if got != sha256:
             os.remove(tmp)
-            raise DownloadError(f"{url}: sha256 {got} does not match the published {sha256}; file deleted")
+            raise DownloadError(f"{url}: sha256 {got} does not match the published {sha256}, so the file was deleted")
         result["sha256"] = got
     if md5:
         got = file_hash(tmp, "md5")
         if got != md5:
             os.remove(tmp)
-            raise DownloadError(f"{url}: md5 {got} does not match the published {md5}; file deleted")
+            raise DownloadError(f"{url}: md5 {got} does not match the published {md5}, so the file was deleted")
         result["md5"] = got
     os.replace(tmp, dest)
     return result

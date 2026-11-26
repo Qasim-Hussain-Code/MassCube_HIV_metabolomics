@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# checks the m/z tolerance on the pilot files and estimates time and disk for the whole mode before it runs
+# check the m/z tolerance on the pilot files, and estimate the time and disk space the whole mode will need
 # exit code 10 means the tolerance was widened, and 05_pilot_rules.sh then processes the pilot again
 
 import argparse
@@ -79,7 +79,8 @@ def main():
         "mz_tol_alignment_before": float(params["mz_tol_alignment"]), "decision": decision,
         "evaluated": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%dT%H:%M:%SZ"),
     }])
-    # a widened mode runs the rule twice and the first row is the decision itself, so we add rows instead of overwriting
+    # a widened mode runs the rule twice, and the first row is the decision itself
+    # so we add rows instead of overwriting the file
     path = os.path.join(out_dir, f"{tag}_mz_rule.tsv")
     if os.path.exists(path) and not a.test:
         rule = pd.concat([pd.read_csv(path, sep="\t"), rule], ignore_index=True)

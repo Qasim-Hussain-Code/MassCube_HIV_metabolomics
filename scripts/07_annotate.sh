@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# annotates both ion modes against the MS/MS libraries and writes the normalised tables
+# annotate both ion modes against the MS/MS libraries and write the normalised tables
 # the 3.3 GB database is only downloaded once both modes' scan caches are gone, to save disk space
+# usage: bash scripts/07_annotate.sh [--force]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,8 +12,8 @@ FORCE=0
 for arg in "$@"; do
     case "$arg" in
         --force) FORCE=1 ;;
-        --help|-h) echo "usage: scripts/07_annotate.sh [--force]"; exit 0 ;;
-        *) echo "unknown argument: $arg" >&2; exit 2 ;;
+        --help|-h) echo "usage: bash scripts/07_annotate.sh [--force]"; exit 0 ;;
+        *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
 done
 STAGE="07_annotate"

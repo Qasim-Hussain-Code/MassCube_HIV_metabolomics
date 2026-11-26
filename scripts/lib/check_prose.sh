@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# looks for dashes, curly quotes, emoji and banned words in the tracked prose and comments, and exits with 1 if it finds any
+# look for dashes, curly quotes, emoji and banned words in the tracked text and in the script comments
+# it exits with 1 if it finds any
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"

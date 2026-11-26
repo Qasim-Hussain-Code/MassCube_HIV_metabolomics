@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# runs a Python script as a stage, with its stamp and resource row
+# run a Python script as a stage, with its stamp and its row in the resources table
 # usage: py_stage.sh <stage> <script.py> [--force]
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

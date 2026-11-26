@@ -1,13 +1,14 @@
 #!/usr/bin/env Rscript
-## draws the figures from results/ as PNG (300 dpi) and PDF; only the QC RSDs in figure 2 are computed here
+## draw the figures from the tables in results/, as PNG (300 dpi) and PDF
+## the only numbers worked out here are the QC RSDs in figure 2
 
 suppressPackageStartupMessages({
     library("data.table")
     library("ggplot2")
     library("patchwork")
 })
-## heights are whole numbers, and fread reads a column with any value past 2^31 as integer64, which needs bit64
-## (without this line the QC RSDs in figure 2 came out as 0% and over 100%)
+## fread reads a column of whole numbers with any value past 2^31 as integer64, which needs bit64
+## without this line the QC RSDs in figure 2 came out as 0% and over 100%
 options(datatable.integer64 = "double")
 root <- normalizePath(file.path(dirname(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))), ".."), winslash = "/")
 args <- commandArgs(trailingOnly = TRUE)
@@ -18,15 +19,17 @@ dir.create(file.path(fig_dir, "supplementary"), recursive = TRUE, showWarnings =
 set.seed(20261109)
 theme_set(theme_bw(base_size = 9) + theme(panel.grid.minor = element_blank()))
 
-## Okabe-Ito colours, and each group keeps its colour in every figure
+## Okabe-Ito colours, the same colour for each group in every figure
 okabe <- c(HC = "#0072B2", PLWH = "#D55E00", QC = "#E69F00", INR = "#CC79A7", IR = "#009E73")
 level_col <- c(`2` = "#009E73", `3` = "#CC79A7", `4` = "#BBBBBB")
 modes <- c(pos = "positive", neg = "negative")
 
+## save each figure as PNG and PDF
 save_fig <- function(p, name, w, h) {
     for (ext in c("png", "pdf")) ggsave(file.path(fig_dir, paste0(name, ".", ext)), p, width = w, height = h, dpi = 300, bg = "white")
     message("wrote figures/", name, ".png and .pdf")
 }
+## group names with their n, for the legends
 n_label <- function(g) {
     n <- table(g)
     setNames(sprintf("%s (n = %d)", names(n), as.integer(n)), names(n))
@@ -46,7 +49,7 @@ for (tg in names(modes)) {
         scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 4), labels = c(`FALSE` = "kept", `TRUE` = "excluded")) +
         labs(x = "injection order", y = "summed feature height (x 10^9, counts)", colour = NULL, shape = NULL,
              title = sprintf("%s mode: total intensity by run order", modes[[tg]])) +
-        ## the legend order is set by hand, because left to ggplot2 it changed from one run to the next
+        ## we set the legend order by hand, because ggplot2 changed it from one run to the next
         guides(colour = guide_legend(order = 1), shape = guide_legend(order = 2))
     pc <- fread(res(sprintf("%s_pca.tsv", tg)))
     axes <- labs(x = sprintf("PC1 (%.1f%%)", 100 * pc$var_PC1[1]), y = sprintf("PC2 (%.1f%%)", 100 * pc$var_PC2[1]))
@@ -93,7 +96,8 @@ save_fig(p2, "fig2_qc_rsd", 8, 3.8)
 
 ## ---- Figure 3: volcano plots --------------------------------------------------------
 
-## n_hc and n_plwh in the limma tables count each feature's non-missing values, so we take the group sizes from here
+## the group sizes come from test_counts.tsv
+## because n_hc and n_plwh in the limma tables count each feature's non-missing values
 tc <- fread(res("test_counts.tsv"))[analysis == "primary limma"]
 vols <- list()
 for (tg in names(modes)) {
@@ -120,7 +124,7 @@ if (nrow(ac)) {
     long <- rbind(ac[, .(mode, best_level, drug, group = "PLWH", frac = plwh_detected / plwh_n)],
                   ac[, .(mode, best_level, drug, group = "HC", frac = hc_detected / hc_n)])
     ## level 2 and level 3 drugs go in separate panels, because a level 3 hit is only a partial match
-    ## and drawn together, nevirapine and zidovudine at level 3 in every HC would look like real detections
+    ## in one panel, nevirapine and zidovudine at level 3 in every HC would look like real detections
     long[, level := factor(best_level, levels = 2:3, labels = c("level 2", "level 3 (analog or partial match)"))]
     fills <- scale_fill_manual(values = okabe, labels = c(HC = sprintf("HC (n = %d)", ac$hc_n[1]), PLWH = sprintf("PLWH (n = %d)", ac$plwh_n[1])))
     rule_line <- data.table(level = factor("level 2", levels = levels(long$level)))
@@ -168,8 +172,8 @@ for (tg in unique(named$tag)) {
         row <- t[feature_ID == id]
         if (!nrow(row) || is.na(row$matched_MS2)) next
         a <- parse_ms2(row$MS2); b <- parse_ms2(row$matched_MS2)
-        ## library names go from a bare CAS number (the tenofovir entry) to 110 characters of MassBank text,
-        ## which ran off the page, so the drug goes in the title and the library entry under it, shortened
+        ## library names range from a bare CAS number (the tenofovir entry) to 110 characters of MassBank text
+        ## so the drug name goes in the title, and a shortened library name under it
         lib <- if (nchar(row$annotation) > 60) paste0(substr(row$annotation, 1, 57), "...") else row$annotation
         p <- ggplot() + geom_segment(data = a, aes(mz, 0, xend = mz, yend = int), colour = "#000000") +
             geom_segment(data = b, aes(mz, 0, xend = mz, yend = -int), colour = "#D55E00") + geom_hline(yintercept = 0) +

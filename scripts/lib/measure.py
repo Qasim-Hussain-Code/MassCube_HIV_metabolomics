@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# runs a command and logs its time and peak memory, because GNU time does not exist on Windows
+# run a command and log its time and peak memory
+# we need this because GNU time does not exist on Windows
 # usage: measure.py --label X --log logs/measure.tsv -- cmd ...
 
 import argparse
@@ -27,7 +28,8 @@ def tree_rss(proc):
 
 
 def own_peak_bytes(child):
-    # the exact peak, which the sampling below can miss (it read 2 MB for one run of 0.6 s)
+    # the exact peak memory of the child, as the system recorded it
+    # the sampling below can miss it, and for one run of 0.6 s it read only 2 MB
     if os.name == "nt":
         import ctypes
         from ctypes import wintypes

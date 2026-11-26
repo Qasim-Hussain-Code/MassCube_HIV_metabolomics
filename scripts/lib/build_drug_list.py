@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# writes config/antiretrovirals.tsv, the 20 antiretrovirals we look for, with their PubChem ids
+# write config/antiretrovirals.tsv, the 20 antiretrovirals we look for, with their PubChem ids
 # stage 07 picks the GNPS drug spectra by these InChIKeys
 
 import argparse
@@ -10,7 +10,8 @@ import time
 import urllib.parse
 import urllib.request
 
-# the antiretrovirals used in China during the study; azvudine and ainuovirine are only approved there
+# the antiretrovirals used in China during the study
+# azvudine and ainuovirine are approved only in China
 DRUGS = [
     ("tenofovir", "NRTI"), ("tenofovir disoproxil", "NRTI prodrug"), ("tenofovir alafenamide", "NRTI prodrug"),
     ("emtricitabine", "NRTI"), ("lamivudine", "NRTI"), ("zidovudine", "NRTI"), ("abacavir", "NRTI"),

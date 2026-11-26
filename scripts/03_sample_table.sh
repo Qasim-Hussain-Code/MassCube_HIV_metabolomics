@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# makes the MassCube sample tables for both ion modes from the deposited ISA-Tab
+# make the MassCube sample tables for both ion modes from the deposited ISA-Tab files
+# usage: bash scripts/03_sample_table.sh [--force]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,8 +12,8 @@ FORCE=0
 for arg in "$@"; do
     case "$arg" in
         --force) FORCE=1 ;;
-        --help|-h) echo "usage: scripts/03_sample_table.sh [--force]"; exit 0 ;;
-        *) echo "unknown argument: $arg" >&2; exit 2 ;;
+        --help|-h) echo "usage: bash scripts/03_sample_table.sh [--force]"; exit 0 ;;
+        *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
 done
 stage_skip_if_done "$STAGE" "$FORCE"

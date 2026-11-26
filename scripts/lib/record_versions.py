@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# writes config/python_packages.tsv and config/tool_versions.tsv; stage 07 checks the database download against the md5 noted here
+# write config/python_packages.tsv and config/tool_versions.tsv
+# stage 07 checks the database download against the md5 we write down here
 
 import argparse
 import datetime

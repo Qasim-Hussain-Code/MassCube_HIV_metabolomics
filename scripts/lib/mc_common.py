@@ -1,5 +1,5 @@
 # small helpers that the MassCube stages share
-# the Params object is always built by mode_params(), so 04, 06 and 07 use the same folders and parameter file
+# every stage builds MassCube's Params object with mode_params(), so 04, 06 and 07 use the same folders and parameter file
 
 import csv
 import datetime
@@ -11,8 +11,9 @@ import pandas as pd
 
 MODES = {"pos": "positive", "neg": "negative"}
 
-# the internal standard is 2-amino-3-(2-chlorophenyl)propionic acid (C9H10ClNO2), added at 4 ppm
-# to every extract according to the ISA protocol; we work its mass out from the element masses
+# the internal standard is 2-amino-3-(2-chlorophenyl)propionic acid (C9H10ClNO2)
+# the ISA protocol says it was added to every extract at 4 ppm
+# we work out its mass from the element masses
 _MASS = {"C": 12.0, "H": 1.00782503207, "Cl": 34.96885268, "N": 14.0030740048, "O": 15.99491461956}
 PROTON = 1.007276466812
 IS_NEUTRAL = 9 * _MASS["C"] + 10 * _MASS["H"] + _MASS["Cl"] + _MASS["N"] + 2 * _MASS["O"]
@@ -36,8 +37,8 @@ def native(path):
 
 
 def mode_params(root, tag):
-    # sets up the same folders as MassCube's own workflow would,
-    # but without asking for every mzML of the mode to be in data/ at the same time
+    # set up the same folders as MassCube's own workflow
+    # but without needing every mzML of the mode in data/ at the same time
     from masscube.params import Params
 
     work = os.path.join(root, "work", tag)
@@ -104,8 +105,9 @@ def internal_standard(table, mode, ppm=10.0):
 
 
 def match_top_features(tables, top=200, mz_tol=0.02, rt_tol=0.5):
-    # the reference is the file in the middle by total height (index n // 2),
-    # which is how MassCube picks its retention time anchor; we only return features found in every file
+    # the reference file is the one in the middle by total height (index n // 2)
+    # which is how MassCube picks its retention time anchor
+    # we only return features found in every file
     names = list(tables)
     totals = np.array([tables[n]["peak_height"].sum() for n in names])
     ref = names[np.argsort(totals)[len(names) // 2]]
@@ -128,8 +130,9 @@ def match_top_features(tables, top=200, mz_tol=0.02, rt_tol=0.5):
 
 
 def run_order(root, tag):
-    # MassCube's own run ordering, but with our start times: its reader gives None for the seven
-    # fractional digits ThermoRawFileParser writes (2022-10-13T20:05:39.4620643Z), so we take them from the manifest
+    # MassCube's own run ordering, but with our start times
+    # its reader gives None for the seven fractional digits ThermoRawFileParser writes (2022-10-13T20:05:39.4620643Z)
+    # so we take the start times from the manifest
     from masscube.params import Params
     from masscube.utils_functions import label_batch_id
 
@@ -142,7 +145,7 @@ def run_order(root, tag):
     meta["last_scan_min"] = [float(man["last_scan_min"].get(n, "nan")) for n in meta.iloc[:, 0]]
     meta = meta[meta["time"].notna()].sort_values(by=["time"]).reset_index(drop=True)
     meta["analytical_order"] = np.arange(len(meta))
-    # label_batch_id needs numbers, and seconds since the first file keep its gap test working
+    # label_batch_id needs numbers, so we give it the seconds since the first file, which keeps its gap test working
     meta["time"] = (meta["time"] - meta["time"].min()).dt.total_seconds()
     meta = label_batch_id(meta)
     meta.index = np.arange(len(meta))

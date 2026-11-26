@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# elastic net for PLWH against HC, exploratory and not a diagnostic test
-# 10 x 5-fold nested cross-validation, with imputation and scaling fitted inside each training fold;
+# elastic net for PLWH against HC (exploratory, not a diagnostic test)
+# 10 x 5-fold nested cross-validation, with imputation and scaling fitted inside each training fold
 # the third model is the same thing with the labels permuted once
 
 import argparse
@@ -27,7 +27,7 @@ CS = list(np.logspace(-3, 2, 12))
 
 
 class HalfMin(BaseEstimator, TransformerMixin):
-    # fills a missing value with half the training-fold minimum, which is the minimum minus 1 on log2
+    # fill a missing value with half the training-fold minimum, which is the minimum minus 1 on log2
 
     def fit(self, x, y=None):
         self.fill_ = np.nanmin(x, axis=0) - 1
@@ -64,8 +64,8 @@ def participant_matrix(res, drugs):
 
 def fit_fold(x, y, train, test, r, k, seed):
     inner = StratifiedKFold(5, shuffle=True, random_state=seed + 100 + r)
-    # LogisticRegressionCV searches that grid on the same inner folds a GridSearchCV would,
-    # warm-starting along C; GridSearchCV was about 27,000 saga fits and had not finished the simulated test in 45 min
+    # LogisticRegressionCV searches the grid on the same inner folds a GridSearchCV would, warm-starting along C
+    # GridSearchCV was about 27,000 saga fits and had not finished the simulated test in 45 min
     # a looser tol (1e-3) changed the chosen C, so we keep the default
     pipe = Pipeline([("impute", HalfMin()), ("scale", StandardScaler()),
                      ("clf", LogisticRegressionCV(Cs=CS, l1_ratios=L1_RATIOS, solver="saga", cv=inner, scoring="roc_auc",

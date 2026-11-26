@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# runs python, Rscript or any other program from env/ without conda activate
+# run python, Rscript or any other program from env/ without conda activate
 # usage: in_env.sh python|Rscript|prog args...
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV="$ROOT/env"
 if [[ ! -d "$ENV" ]]; then
-    echo "in_env.sh: no environment at $ENV; run scripts/01_install.sh" >&2
+    echo "in_env.sh: there is no environment at $ENV, so run scripts/01_install.sh first" >&2
     exit 1
 fi
 # on Windows, conda's Python and R only find their DLLs when Library/ is on the PATH

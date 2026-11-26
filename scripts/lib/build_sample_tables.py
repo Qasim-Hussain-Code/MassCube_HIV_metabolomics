@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# makes config/sample_table_{pos,neg}.csv from the deposited ISA-Tab alone; files are linked to people by Extract Name (see below)
+# make config/sample_table_{pos,neg}.csv from the deposited ISA-Tab files alone
+# each raw file is linked to its participant by Extract Name (see below for why)
 
 import argparse
 import collections
@@ -38,7 +39,7 @@ def main():
         elif kind == "experimental sample":
             label = r["Factor Value[disease]"]
             if label not in SUBGROUP:
-                sys.exit(f"sample {r['Sample Name']} has no usable group label ({label!r}); stopping")
+                sys.exit(f"sample {r['Sample Name']} has no usable group label ({label!r}), stopping")
             factor[r["Sample Name"]] = SUBGROUP[label]
         else:
             sys.exit(f"sample {r['Sample Name']} has an unknown sample type {kind!r}")
@@ -61,10 +62,11 @@ def main():
         # the negative file names start with an n that the participant names do not have
         prefix = "n" if mode == "negative" else ""
 
-        # In the positive table (revision 2) the Sample Name column is out of step with Extract Name,
-        # MS Assay Name, Derived Spectral Data File and Normalization Name in all 114 rows (the QCs are
-        # sorted first), and read as it stands it puts 40 files in the wrong group. The negative table
-        # agrees everywhere. We check this again on every run and write it to results/isa_assay_consistency.tsv.
+        # in the positive table (revision 2) the Sample Name column is out of step with Extract Name,
+        # MS Assay Name, Derived Spectral Data File and Normalization Name in all 114 rows
+        # (the QCs are sorted first), and read as it stands it puts 40 files in the wrong group
+        # the negative table agrees everywhere
+        # we check this again on every run and write the result to results/isa_assay_consistency.tsv
         def matches(r, col):
             file_id = stem(r["Raw Spectral Data File"]).removeprefix(prefix)
             value = r[col]
@@ -81,8 +83,8 @@ def main():
                             "link_used": "Extract Name"})
         for col in ("Extract Name", "MS Assay Name", "Derived Spectral Data File", "Normalization Name"):
             if agree[col] != len(table):
-                sys.exit(f"{mode}: {col} matches the raw file in only {agree[col]} of {len(table)} rows; "
-                         "the Extract Name link cannot be trusted, stopping")
+                sys.exit(f"{mode}: {col} matches the raw file in only {agree[col]} of {len(table)} rows, "
+                         "so the Extract Name link cannot be trusted, stopping")
         rows = []
         seen = set()
         for r in table:
@@ -94,8 +96,8 @@ def main():
                 sys.exit(f"{raw}: participant {r['Extract Name']} is not in the study table")
             rows.append((raw, r["Extract Name"], sub, "yes"))
             seen.add(raw)
-        # a file on the FTP that is in no assay table (QC11) is only let in as a QC,
-        # and stage 04 then checks from its scans that the polarity is right
+        # a file on the FTP that is in no assay table (QC11) is only let in as a QC
+        # stage 04 then checks from its scans that its polarity is right
         for raw, r in listing.items():
             if r["mode"] == "unassigned" and raw not in seen:
                 name = stem(raw)
@@ -106,7 +108,7 @@ def main():
         n = collections.Counter(sub for _, _, sub, _ in rows)
         for sub, want in EXPECTED.items():
             if n[sub] != want:
-                sys.exit(f"{mode}: {n[sub]} {sub} samples, expected {want}; stopping")
+                sys.exit(f"{mode}: {n[sub]} {sub} samples, expected {want}, stopping")
         if n["QC"] == 0:
             print(f"{mode}: no pooled QC deposited", file=sys.stderr)
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# gets the MTBLS9264 metadata from the EBI FTP and checks it against HASHES/; the raw files are only sized, not downloaded
+# get the MTBLS9264 metadata from the EBI FTP and check it against the checksums in HASHES/
+# the raw files are only sized here, not downloaded
 
 import argparse
 import concurrent.futures as cf
@@ -23,7 +24,7 @@ def read_isa_table(path):
     with open(path, encoding="utf-8", newline="") as fh:
         rows = list(csv.reader(fh, delimiter="\t"))
     header = rows[0]
-    # ISA headers repeat (there are several "Term Source REF" columns), so keep the first of each name
+    # some ISA headers repeat, for example "Term Source REF", so we keep the first column of each name
     keep = {}
     for i, h in enumerate(header):
         keep.setdefault(h, i)

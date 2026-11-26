@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# processes the raw files of one ion mode one at a time (download, mzML, MassCube) and picks up where it stopped
+# process the raw files of one ion mode, one file at a time (download, convert to mzML, MassCube)
+# if it stops, running it again picks up where it stopped
+# usage: bash scripts/04_process_mode.sh --mode pos|neg [--pilot] [--limit N] [--connections K] [--force]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,8 +20,8 @@ while [[ $# -gt 0 ]]; do
         --limit) LIMIT="$2"; shift 2 ;;
         --connections) CONNECTIONS="$2"; shift 2 ;;
         --force) FORCE=1; shift ;;
-        --help|-h) echo "usage: scripts/04_process_mode.sh --mode pos|neg [--pilot] [--limit N] [--connections K] [--force]"; exit 0 ;;
-        *) echo "unknown argument: $1" >&2; exit 2 ;;
+        --help|-h) echo "usage: bash scripts/04_process_mode.sh --mode pos|neg [--pilot] [--limit N] [--connections K] [--force]"; exit 0 ;;
+        *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
 case "$MODE" in pos|neg) ;; *) echo "04_process_mode: --mode pos or --mode neg is required" >&2; exit 2 ;; esac
@@ -27,7 +29,7 @@ case "$MODE" in pos|neg) ;; *) echo "04_process_mode: --mode pos or --mode neg i
 if [[ $PILOT -eq 1 ]]; then STAGE="04_pilot_$MODE"; else STAGE="04_process_$MODE"; fi
 # the full run needs the m/z tolerance that the pilot settles
 if [[ $PILOT -eq 0 && $LIMIT -eq 0 && ! -f "$(stamp_file "05_rules_$MODE")" ]]; then
-    echo "04_process_mode: the pilot rules for $MODE have not been applied; run scripts/05_pilot_rules.sh --mode $MODE first" >&2
+    echo "04_process_mode: the pilot rules for $MODE have not been run yet, so run scripts/05_pilot_rules.sh --mode $MODE first" >&2
     exit 1
 fi
 # --limit is only for testing, so it neither reads nor writes a stamp
@@ -43,7 +45,7 @@ run_python_measured "$STAGE" "$(native_path "$ROOT/scripts/lib/process_mode.py")
 
 n="$(awk -F'\t' -v m="$([[ $MODE == pos ]] && echo positive || echo negative)" '$2 == m' "$ROOT/results/conversion_manifest.tsv" | wc -l)"
 if [[ $LIMIT -gt 0 ]]; then
-    echo "$STAGE: test run of $LIMIT file(s) finished; $n file(s) of this mode in the manifest; no stamp written"
+    echo "$STAGE: test run of $LIMIT file(s) done, $n file(s) of this mode are now in the manifest (no stamp written)"
     exit 0
 fi
 stage_finish "$STAGE" "$MEASURED_RSS" "$n files of this mode in the manifest"
