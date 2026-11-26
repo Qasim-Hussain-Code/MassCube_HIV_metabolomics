@@ -2,7 +2,7 @@
 
 An analysis of MetaboLights MTBLS9264, untargeted LC-MS of stool from people living with HIV and healthy controls, processed from the raw spectra with MassCube.
 
-I processed all 229 raw files and compared 70 people living with HIV (PLWH) with 34 healthy controls (HC), following an analysis plan I wrote before downloading any spectra ([`preregistration.md`](preregistration.md)). Of the features that passed quality control, 1,225 of 3,898 in positive mode and 563 of 2,190 in negative mode differ between the groups at q < 0.05. Two things limit what that means. The samples were run group by group, so the differences cannot be separated from injection order: with order in the model, 93 and 285 of them remain. And antiretroviral drugs, which every PLWH was taking, also turned up in several healthy controls, so the drug check I used as a positive control failed.
+I processed all 229 raw files and compared 70 people living with HIV (PLWH) with 34 healthy controls (HC). Of the features that passed quality control, 1,225 of 3,898 in positive mode and 563 of 2,190 in negative mode differ between the groups at q < 0.05. Two things limit what that means. The samples were run group by group, so the differences cannot be separated from injection order: with order in the model, 93 and 285 of them remain. And antiretroviral drugs, which every PLWH was taking, also turned up in several healthy controls, so the drug check I used as a positive control failed.
 
 ## Results
 
@@ -23,6 +23,10 @@ These data cannot tell whether the HC detections come from carry-over between in
 **Antiretrovirals are found mostly in PLWH but also in several HC.**
 
 ![Antiretroviral detection by group, level 2 and level 3 matches in separate panels](figures/fig4_antiretrovirals.png)
+
+**A level 2 drug match: efavirenz in positive mode, measured spectrum above and library spectrum below (entropy similarity 0.93).** The other 47 mirror plots are in `figures/supplementary/`.
+
+![MS/MS mirror plot of efavirenz, positive mode feature 115](figures/supplementary/ms2_pos_115.png)
 
 ### Group and injection order are confounded
 
@@ -68,6 +72,10 @@ Every variant keeps most of the hits except the last one (`results/sensitivity_s
 - An elastic-net classifier on both modes reaches AUC 0.999 (95% CI 0.995 to 1.000), and 0.501 with shuffled labels (`results/classifier.tsv`). Since injection order alone separates the groups, neither this nor the PERMANOVA shows a biological difference.
 - Bile secretion is the only KEGG pathway enriched among the called compounds, 7 of 7 members, q = 0.0087 (`results/pathway_ora_hsa.tsv`). All seven are positive-mode features, and none stays significant with injection order in the model.
 
+**Bile secretion is the only pathway below q = 0.05 (dashed line).**
+
+![The 15 KEGG pathways with the lowest q, with called and background compounds per pathway](figures/fig5_pathways.png)
+
 ### Other checks
 
 I added these after the main results (`results/post_hoc_checks.tsv`).
@@ -75,6 +83,10 @@ I added these after the main results (`results/post_hoc_checks.tsv`).
 - Positive-mode masses read about 7.4 ppm low: the internal standard is at -7.41 ppm and the library matches at -7.37 ppm, while in negative mode the standard is at -0.66 ppm. A level 2 window centred on that offset would give 2,024 level 2 features instead of 1,910, and the drug check would still fail.
 - The QC RSD filter counts a height of 0 as a value, while the rest of the analysis treats it as missing. Treated as missing there too, the filters would leave 4,084 positive and 2,465 negative representative features instead of 3,963 and 2,304. I kept the filter as it ran.
 - The LOWESS-corrected tables contain extreme values (in 2,011 positive and 1,507 negative features the maximum is over ten times the raw one), so the LOWESS row above says little.
+
+**Without drift correction, the median QC RSD of the features found in more than 70% of the QCs is 18.1% in positive and 23.7% in negative mode.** The LOWESS curves come from the same QCs the drift fit passes through, so they are not an independent measure of precision.
+
+![Cumulative QC RSD with and without LOWESS drift correction, both ion modes](figures/fig2_qc_rsd.png)
 
 ## Data
 

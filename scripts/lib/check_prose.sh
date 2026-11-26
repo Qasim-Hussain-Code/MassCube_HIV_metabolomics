@@ -8,7 +8,7 @@ cd "$ROOT"
 export LC_ALL=C.UTF-8 LANG=C.UTF-8
 
 mapfile -t TEXT < <(git ls-files | grep -vE '\.(png|pdf|gz|jpg|jpeg|tiff|pkl|zip)$')
-PROSE=(README.md preregistration.md data/README.md)
+PROSE=(README.md data/README.md)
 status=0
 
 echo "== dashes, curly quotes, emoji =="
