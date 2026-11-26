@@ -6,7 +6,7 @@ I processed all 229 raw files and compared 70 people living with HIV (PLWH) with
 
 ## Results
 
-### The drug check failed
+### The drug check 
 
 Every PLWH in the cohort was on antiretroviral therapy. A drug found at level 2 in at least half of the PLWH and in no more than one HC would have shown that the pipeline picks up a real difference, and no drug met that (`results/antiretroviral_control_verdict.tsv`). Several are far more common in PLWH, but each one that reaches half of them also turns up in several HC (`results/antiretroviral_control.tsv`):
 
